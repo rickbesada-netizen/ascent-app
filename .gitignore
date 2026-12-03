@@ -1,0 +1,6 @@
+node_modules/
+17-set-video-secret.sql
+*.jks
+*.p12
+*.p8
+.env*

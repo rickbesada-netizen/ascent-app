@@ -1,0 +1,18 @@
+<!-- For a page on a website YOU OWN that is shown inside Ascent Academy.
+     Paste this just before </body>. It tells Ascent where your video sits, so Ascent hides everything above it
+     and locks scrolling. Works for a <video> or <iframe> player. Nothing happens when the page is opened on its own. -->
+<script>
+(function(){
+  if (window.parent === window) return;
+  var ASCENT = "https://selfdevelopmentschool.netlify.app";
+  function send(){
+    var el = document.querySelector("video, iframe");
+    if (!el) return;
+    var r = el.getBoundingClientRect();
+    parent.postMessage({ type: "ascent-player", top: Math.round(r.top + window.scrollY), width: Math.round(r.width), height: Math.round(r.height) }, ASCENT);
+  }
+  window.addEventListener("load", send);
+  window.addEventListener("resize", send);
+  setTimeout(send, 800); setTimeout(send, 2500);
+})();
+</script>

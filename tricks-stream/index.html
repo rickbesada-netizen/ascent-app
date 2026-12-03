@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Tricks Stream</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--navy:#1E1B4B;--indigo:#4F46E5;--ink:#1F2937;--muted:#6B7280;--line:#E5E7EB;--bg:#F5F6FA;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);}
+  header{background:var(--navy);color:#fff;padding:16px 24px;display:flex;align-items:center;gap:12px;}
+  header b{font-size:17px;letter-spacing:.2px} header span{opacity:.7;font-size:13px}
+  header .sp{flex:1} header button{background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:7px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+  main{max-width:880px;margin:28px auto;padding:0 20px;}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px;margin-bottom:20px;}
+  h2{margin:0 0 4px;font-size:17px} p.sub{margin:0 0 16px;color:var(--muted);font-size:13.5px}
+  label{display:block;font-weight:600;font-size:13px;margin:12px 0 6px}
+  input[type=email],input[type=password]{width:100%;height:38px;border:1px solid #D1D5DB;border-radius:8px;padding:0 12px;font:inherit}
+  .btn{background:var(--indigo);color:#fff;border:0;border-radius:8px;height:38px;padding:0 18px;font:inherit;font-weight:600;cursor:pointer}
+  .btn:disabled{opacity:.5;cursor:default} .btn.ghost{background:#fff;color:var(--ink);border:1px solid #D1D5DB} .btn.red{background:#C23C2E}
+  .drop{border:2px dashed #C7D2FE;background:#F8F9FF;border-radius:12px;padding:30px;text-align:center;cursor:pointer;color:#3730A3;font-weight:600}
+  .drop.over{background:#EEF2FF;border-color:var(--indigo)} .drop small{display:block;color:var(--muted);font-weight:400;margin-top:6px}
+  .row{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)} .row:first-child{border-top:0}
+  .row .t{flex:1;min-width:0} .row .t b{display:block;word-break:break-word} .row .t span{font-size:12.5px;color:var(--muted)}
+  .bar{height:8px;background:#E5E7EB;border-radius:6px;overflow:hidden;margin-top:8px} .bar i{display:block;height:100%;width:0;background:var(--indigo);transition:width .15s}
+  .msg{font-size:13.5px;margin-top:10px;color:#B42318} .ok{color:#067647}
+  textarea{width:100%;border:1px solid #D1D5DB;border-radius:8px;padding:10px 12px;font:inherit;font-size:13.5px;resize:vertical}
+  .tag{display:inline-block;background:#EEF2FF;color:#3730A3;border-radius:999px;font-size:11.5px;font-weight:600;padding:1px 8px;margin-left:6px;vertical-align:middle}
+  code{background:#F3F4F6;padding:2px 6px;border-radius:5px;font-size:12.5px;word-break:break-all}
+  .hide{display:none}
+  .ti{width:100%;height:38px;border:1px solid #D1D5DB;border-radius:8px;padding:0 12px;font:inherit}
+  .ck{display:flex;gap:6px;align-items:center;font-weight:500;font-size:13px;margin:0}
+</style>
+</head>
+<body>
+<header><b>Tricks Stream</b><span>Private video host for Ascent Academy</span><span class="sp"></span><button id="out" class="hide">Sign out</button></header>
+<main>
+  <section class="card" id="login">
+    <h2>Director sign in</h2>
+    <p class="sub">Use the same email and password as your Ascent Academy director account.</p>
+    <label for="em">Email</label><input id="em" type="email" autocomplete="username">
+    <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password">
+    <div style="margin-top:16px"><button class="btn" id="go">Sign in</button></div>
+    <div class="msg" id="lmsg"></div>
+  </section>
+
+  <section class="hide" id="app">
+    <div class="card">
+      <h2>Upload videos</h2>
+      <p class="sub">Drop video files here. They are stored privately. Nobody can watch them unless a student unlocks them in the Ascent Academy Reward vault.</p>
+      <div class="drop" id="drop">Click or drop video files here<small>.mp4 works best. Large files are sent in pieces, keep this tab open until it finishes.</small></div>
+      <input type="file" id="file" accept="video/*" multiple class="hide">
+      <div id="queue"></div>
+    </div>
+    <div class="card">
+      <h2>Add links or embed codes</h2>
+      <p class="sub">Paste YouTube or Vimeo links, other video links, or embed code. One per line. To name one, write <code>Title | link</code>. Several at once is fine.</p>
+      <textarea id="lk" rows="6" placeholder="Movie night | https://www.youtube.com/watch?v=...&#10;https://vimeo.com/123456&#10;&lt;iframe src=&quot;https://...&quot;&gt;&lt;/iframe&gt;"></textarea>
+      <div style="margin-top:12px"><button class="btn" id="lkgo">Add to my list</button></div>
+      <div class="msg" id="lkmsg"></div>
+    </div>
+    <div class="card">
+      <h2>Add from a connected website</h2>
+      <p class="sub">Pick a website you have an API key for, search it, and add videos as links. Their own player shows the video. Nothing is copied.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><select id="cnsel" style="min-width:180px"></select><input id="cnq" placeholder="Search…" style="flex:1;min-width:180px"><button class="btn" id="cngo">Search</button><button class="btn" id="cnmine" type="button">My videos</button></div>
+      <div class="msg" id="cnmsg"></div><div id="cnlist"></div>
+    </div>
+    <div class="card">
+      <h2>Connections (your API keys)</h2>
+      <p class="sub">Store a website's <b>API Read Access Token</b> and <b>API Key</b> here once. They are kept privately on the server and never shown again (only the last 4 characters).</p>
+      <div id="cnlistc"></div>
+      <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Add a connection</summary>
+        <label>Preset</label><select id="cp"><option value="">Custom website</option><option value="dm">Dailymotion</option></select>
+        <label>Name</label><input id="cname" placeholder="e.g. Dailymotion">
+        <label>Website API address</label><input id="cbase" placeholder="https://api.example.com">
+        <label>API Read Access Token</label><input id="ctok" type="password" autocomplete="off" placeholder="paste token (leave empty to keep the saved one)">
+        <label>API Key</label><input id="ckey" type="password" autocomplete="off" placeholder="paste key (optional)">
+        <details style="margin-top:10px"><summary style="cursor:pointer">How the website wants them sent, and where the videos are (advanced)</summary>
+          <label>Send the token as</label><select id="ctm"><option value="bearer">Authorization: Bearer token</option><option value="header">A named header</option><option value="query">A web address parameter</option><option value="none">Not at all</option></select>
+          <label>Token header or parameter name</label><input id="ctn" placeholder="e.g. X-Auth-Token or access_token">
+          <label>Send the API key as</label><select id="ckm"><option value="none">Not at all</option><option value="header">A named header</option><option value="query">A web address parameter</option></select>
+          <label>Key header or parameter name</label><input id="ckn" placeholder="e.g. X-API-Key or api_key">
+          <label>Search path (use {q} and {page})</label><input id="csp" placeholder="/videos?search={q}&amp;page={page}">
+          <label>My videos path (optional)</label><input id="cmp" placeholder="/me/videos?page={page}">
+          <label>Where the list is in the answer</label><input id="crp" placeholder="e.g. list or data.items (empty if the answer is the list)">
+          <label>Video id field</label><input id="cid" placeholder="id">
+          <label>Title field</label><input id="cti" placeholder="title">
+          <label>Thumbnail field</label><input id="cth" placeholder="thumbnail_url">
+          <label>Author field</label><input id="cau" placeholder="owner.name">
+          <label>Embed address field, or a template with {id}</label><input id="cur" placeholder="embed_url or https://player.example.com/embed/{id}">
+        </details>
+        <div style="margin-top:12px"><button class="btn" id="cadd">Save connection</button></div><div class="msg" id="cmsg"></div>
+      </details>
+    </div>
+    <div class="card">
+      <h2>Embed pages (your own websites)</h2>
+      <p class="sub">Add a page from a website you own. Ascent Academy shows it with right-click blocked, link addresses hidden and no way to open it in a new tab. Scrolling, selecting text and the page's own search still work. Your real address stays on this server.</p>
+      <label>Name</label><input id="pgt" class="ti" placeholder="e.g. Maths tricks page">
+      <label>Address of your page</label>
+      <div style="display:flex;gap:8px"><input id="pgu" class="ti" placeholder="https://yourwebsite.com/page" style="flex:1"><button class="btn" id="pgshow">Save &amp; preview</button></div>
+      <div class="msg" id="pgmsg"></div>
+      <div id="pged" class="hide">
+        <div id="pgbox" style="position:relative;aspect-ratio:16/9;width:100%;background:#000;border-radius:8px;overflow:hidden;margin-top:12px"><iframe id="pgfr" style="width:100%;height:100%;border:0"></iframe></div>
+        <div style="display:grid;grid-template-columns:auto 1fr 84px;gap:8px 10px;align-items:center;margin-top:12px">
+          <label style="margin:0">Hide top (px)</label><input type="range" id="pgtr" min="0" max="1500" step="5"><input class="ti" id="pgtn" type="number" min="0" max="1500">
+          <label style="margin:0">Hide bottom (px)</label><input type="range" id="pgbr" min="0" max="400" step="5"><input class="ti" id="pgbn" type="number" min="0" max="400">
+        </div>
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px">
+          <button class="btn ghost" id="pgbox1">+ Black box</button><button class="btn ghost" id="pgshield">+ Click shield</button>
+          <label class="ck"><input type="checkbox" id="pglock"> Lock scrolling</label>
+          <label class="ck"><input type="checkbox" id="pgblock"> View only (block all clicks)</label>
+          <label class="ck"><input type="checkbox" id="pgkb"> Keyboard only</label>
+          <label class="ck"><input type="checkbox" id="pgz"> Zoom buttons</label>
+        </div>
+        <div style="margin-top:12px;padding:12px;border:1px solid #A7F3D0;background:#F0FDF9;border-radius:10px">
+          <label class="ck"><input type="checkbox" id="pgmirror"> <b>Use the mirror site (best if search or tabs don't work, nothing to change on your website)</b></label>
+          <p class="sub" style="margin:6px 0 0">Your website is shown from <code>ascent-mirror-sds.netlify.app</code> with the protection added. It uses the address in the box above, and only one website can use the mirror at a time (the last one you saved with this ticked).</p>
+        </div>
+        <div style="margin-top:12px;padding:12px;border:1px solid #C7D2FE;background:#F8F9FF;border-radius:10px">
+          <label class="ck"><input type="checkbox" id="pgdirect"> <b>My website runs directly (use this if clicking or search doesn't work)</b></label>
+          <p class="sub" style="margin:6px 0 0">Needs one line on your website: <code>&lt;script src="https://tricks-stream.netlify.app/lockdown.js" defer&gt;&lt;/script&gt;</code> inside the head of your site (in Next.js use <code>&lt;Script src="https://tricks-stream.netlify.app/lockdown.js" strategy="afterInteractive" /&gt;</code>). It blocks right-click and hides link addresses, and your site works fully because it runs on its own address.</p>
+        </div>
+        <p class="sub" style="margin:8px 0 0">Drag a box to move it, pull its corner to resize, click the white x to remove. Black boxes hide things; click shields stop clicks in that area. Leave the checkboxes off for normal scrolling, selecting and search.</p>
+        <div style="margin-top:12px;display:flex;gap:8px"><button class="btn" id="pgsave">Save settings</button><button class="btn ghost" id="pgnew">Done / add another</button></div>
+      </div>
+      <div id="pglist" style="margin-top:14px"></div>
+      <p class="sub" style="margin:10px 0 0">To use one as a reward: Ascent Academy &gt; Reward vault &gt; Add reward &gt; On a website I own &gt; Choose from Tricks Stream.</p>
+    </div>
+    <div class="card">
+      <h2>Your videos</h2>
+      <p class="sub">To use one as a reward: Ascent Academy &gt; Reward vault &gt; Add reward &gt; On a website I own &gt; Choose from Tricks Stream.</p>
+      <div id="list"><div class="sub">Loading…</div></div>
+    </div>
+  </section>
+</main>
+<script>
+const SB = 'https://imizhitnfetrbugmsqwm.supabase.co', KEY = 'sb_publishable_WRR2RnDU3RMgGPgLK8ZqcA_SZEjuZ48';
+const CH = 4 * 1024 * 1024;
+let tok = null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => n < 1048576 ? (n/1024).toFixed(0)+' KB' : n < 1073741824 ? (n/1048576).toFixed(1)+' MB' : (n/1073741824).toFixed(2)+' GB';
+const auth = () => ({ Authorization: 'Bearer ' + tok });
+
+async function api(path, opts = {}){
+  const r = await fetch(path, { ...opts, headers: { ...auth(), ...(opts.headers || {}) } });
+  const j = await r.json().catch(() => ({}));
+  if(!r.ok){ if(r.status === 401){ signOut(); throw new Error('Please sign in again'); } throw new Error(j.error || 'Something went wrong'); }
+  return j;
+}
+function show(on){ $('login').classList.toggle('hide', on); $('app').classList.toggle('hide', !on); $('out').classList.toggle('hide', !on); }
+function signOut(){ tok = null; try{ sessionStorage.removeItem('ts_tok'); }catch(e){} show(false); }
+
+async function signIn(){
+  $('lmsg').textContent = ''; $('go').disabled = true;
+  try{
+    const r = await fetch(SB + '/auth/v1/token?grant_type=password', { method:'POST', headers:{ apikey: KEY, 'Content-Type':'application/json' }, body: JSON.stringify({ email: $('em').value.trim(), password: $('pw').value }) });
+    const j = await r.json();
+    if(!r.ok) throw new Error('Wrong email or password');
+    tok = j.access_token; await load(); loadConns();
+    try{ sessionStorage.setItem('ts_tok', tok); }catch(e){}
+    show(true);
+  }catch(e){ $('lmsg').textContent = e.message; tok = null; }
+  $('go').disabled = false;
+}
+async function load(){
+  const all = await api('/api/list');          // fails with 401 for anyone who is not staff
+  const items = all.filter(v => v.kind !== 'page'); renderPages(all.filter(v => v.kind === 'page'));
+  $('list').innerHTML = items.length ? items.map(v => `<div class="row"><div class="t"><b>${esc(v.title)}${v.kind === 'link' ? `<span class="tag">${esc(v.source || 'Link')}</span>` : ''}</b><span>${v.kind === 'link' ? '' : fmt(v.size) + ' &middot; '}${new Date(v.created).toLocaleDateString()}<br>Address: <code>${esc(v.url)}</code></span></div><button class="btn ghost" data-c="${esc(v.url)}">Copy address</button><button class="btn red" data-d="${esc(v.id)}">Delete</button></div>`).join('') : '<div class="sub">Nothing uploaded yet.</div>';
+  $('list').querySelectorAll('[data-c]').forEach(b => b.onclick = async () => { try{ await navigator.clipboard.writeText(b.dataset.c); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy address', 1500); }catch(e){} });
+  $('list').querySelectorAll('[data-d]').forEach(b => b.onclick = async () => { if(!confirm('Delete this video? Students who unlocked it will lose access.')) return; b.disabled = true; try{ await api('/api/delete', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ id: b.dataset.d }) }); await load(); }catch(e){ alert(e.message); b.disabled = false; } });
+}
+async function upload(f){
+  const row = document.createElement('div'); row.className = 'row';
+  row.innerHTML = `<div class="t"><b>${esc(f.name)}</b><span>${fmt(f.size)}</span><div class="bar"><i></i></div><div class="msg" style="margin-top:6px"></div></div>`;
+  $('queue').appendChild(row);
+  const bar = row.querySelector('i'), msg = row.querySelector('.msg'), info = row.querySelector('span');
+  const id = crypto.randomUUID(), chunks = Math.ceil(f.size / CH);
+  try{
+    for(let n = 0; n < chunks; n++){
+      const piece = f.slice(n * CH, (n + 1) * CH);
+      for(let attempt = 1; ; attempt++){
+        try{ await api(`/api/chunk?id=${id}&n=${n}`, { method:'POST', headers:{'Content-Type':'application/octet-stream'}, body: piece }); break; }
+        catch(e){ if(attempt >= 3 || /sign in/.test(e.message)) throw e; await new Promise(r => setTimeout(r, 1000 * attempt)); }
+      }
+      bar.style.width = Math.round((n + 1) / chunks * 100) + '%'; info.textContent = `${fmt(f.size)} · ${Math.round((n + 1) / chunks * 100)}%`;
+    }
+    await api('/api/finish', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ id, title: f.name.replace(/\.[^.]+$/, ''), name: f.name, size: f.size, type: f.type || 'video/mp4', chunks }) });
+    msg.className = 'msg ok'; msg.textContent = 'Uploaded.';
+  }catch(e){ msg.textContent = 'Failed: ' + e.message; }
+}
+async function takeFiles(files){ for(const f of files){ if(!/^video\//.test(f.type) && !/\.(mp4|webm|mov|m4v)$/i.test(f.name)){ continue; } await upload(f); } await load().catch(() => {}); }
+
+function toEmbed(x){
+  x = x.trim(); let m = /<iframe[^>]*\ssrc=["']([^"']+)["']/i.exec(x); if(m) x = m[1].replace(/&amp;/g, '&');
+  if(x.startsWith('//')) x = 'https:' + x;
+  m = x.match(/(?:youtube\.com\/watch\?[^\s]*v=|youtu\.be\/|youtube\.com\/embed\/)([\w-]{6,})/); if(m) return { url:'https://www.youtube.com/embed/' + m[1], source:'YouTube' };
+  m = x.match(/(?:dailymotion\.com\/(?:embed\/)?video\/|dai\.ly\/)([a-z0-9]+)/i); if(m) return { url:'https://www.dailymotion.com/embed/video/' + m[1], source:'Dailymotion' };
+  m = x.match(/vimeo\.com\/(?:video\/)?(\d+)/); if(m) return { url:'https://player.vimeo.com/video/' + m[1], source:'Vimeo' };
+  let up = false; if(/^http:\/\//i.test(x)){ x = 'https://' + x.slice(7); up = true; }
+  if(/^https:\/\/[^\s"'<>]+$/i.test(x)) return { url:x, source:'Link', upgraded: up };
+  return null;
+}
+async function addLinks(){
+  const msg = $('lkmsg'); msg.className = 'msg'; msg.textContent = '';
+  const text = $('lk').value, re = /<iframe[\s\S]*?<\/iframe>|<iframe[^>]*>|https?:\/\/[^\s<>"']+/gi, items = []; const seen = new Set(); let m, prev = 0, skipped = 0, upgraded = 0;
+  while((m = re.exec(text))){
+    const between = text.slice(prev, m.index); prev = m.index + m[0].length;
+    const t = /\|\s*$/.test(between) ? between.replace(/\|\s*$/, '').split('\n').pop().trim() : '';
+    const e = toEmbed(m[0]); if(!e){ skipped++; continue; } if(seen.has(e.url)) continue; seen.add(e.url);
+    if(e.upgraded) upgraded++;
+    items.push({ title: t || (e.source === 'Link' ? new URL(e.url).hostname : e.source + ' video'), url: e.url, source: e.source });
+  }
+  if(!items.length){ msg.textContent = 'No links found. Paste a link starting with http:// or https://'; return; }
+  $('lkgo').disabled = true;
+  try{ await api('/api/link', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ items }) }); $('lk').value = ''; msg.className = 'msg ok'; msg.textContent = `Added ${items.length}${upgraded ? `, ${upgraded} switched from http to https. Browsers block plain http inside a secure site, so if one will not play the site itself may not support https` : ''}${skipped ? ` (${skipped} skipped, not a link)` : ''}.`; await load(); }
+  catch(e){ msg.textContent = e.message; }
+  $('lkgo').disabled = false;
+}
+$('lkgo').onclick = addLinks;
+let conns = [];
+const PRESETS = { dm:{ name:'Dailymotion', base:'https://api.dailymotion.com', sp:'/videos?search={q}&page={page}&limit=24&fields=id,title,thumbnail_360_url,owner.screenname', mp:'/me/videos?page={page}&limit=24&fields=id,title,thumbnail_360_url,owner.screenname', rp:'list', id:'id', ti:'title', th:'thumbnail_360_url', au:'owner.screenname', ur:'https://www.dailymotion.com/embed/video/{id}', tm:'bearer', km:'none' } };
+const V = id => $(id).value.trim();
+function fillPreset(){ const p = PRESETS[$('cp').value]; if(!p) return; $('cname').value = p.name; $('cbase').value = p.base; $('csp').value = p.sp; $('cmp').value = p.mp; $('crp').value = p.rp; $('cid').value = p.id; $('cti').value = p.ti; $('cth').value = p.th; $('cau').value = p.au; $('cur').value = p.ur; $('ctm').value = p.tm; $('ckm').value = p.km; }
+async function loadConns(){
+  try{ conns = await api('/api/connections'); }catch(e){ return; }
+  $('cnsel').innerHTML = conns.map(c => '<option value="' + c.id + '">' + c.name.replace(/[<>&"]/g, '') + '</option>').join('') || '<option value="">No connections yet</option>';
+  const box = $('cnlistc'); box.innerHTML = '';
+  conns.forEach(c => {
+    const d = document.createElement('div'); d.style.cssText = 'display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #e5e7eb';
+    const tx = document.createElement('div'); tx.style.flex = '1'; const b = document.createElement('b'); b.textContent = c.name; const sm = document.createElement('small'); sm.style.display = 'block';
+    sm.textContent = c.baseUrl + ' · token ' + (c.hasToken ? c.tokenLast4 : 'none') + ' · key ' + (c.hasKey ? c.keyLast4 : 'none'); tx.append(b, sm);
+    const rm = document.createElement('button'); rm.className = 'btn'; rm.textContent = 'Remove';
+    rm.onclick = async () => { if(!confirm('Remove ' + c.name + ' and its saved keys?')) return; await api('/api/connections?id=' + c.id, { method:'DELETE' }); loadConns(); };
+    d.append(tx, rm); box.appendChild(d);
+  });
+}
+async function saveConn(){
+  const m = $('cmsg'); m.className = 'msg'; m.textContent = '';
+  try{
+    await api('/api/connections', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name:V('cname'), baseUrl:V('cbase'), token:V('ctok'), apiKey:V('ckey'), tokenMode:V('ctm'), tokenName:V('ctn'), keyMode:V('ckm'), keyName:V('ckn'), searchPath:V('csp'), minePath:V('cmp'), resultsPath:V('crp'), idField:V('cid'), titleField:V('cti') || 'title', thumbField:V('cth'), byField:V('cau'), urlTemplate: /\{id\}/.test(V('cur')) ? V('cur') : '', urlField: /\{id\}/.test(V('cur')) ? '' : V('cur') }) });
+    ['ctok','ckey'].forEach(i => $(i).value = ''); m.className = 'msg ok'; m.textContent = 'Saved. Keys are stored privately.'; loadConns();
+  }catch(e){ m.textContent = e.message; }
+}
+async function cnSearch(mine){
+  const msg = $('cnmsg'), box = $('cnlist'); msg.className = 'msg'; msg.textContent = 'Searching…'; box.innerHTML = '';
+  try{
+    const r = await api('/api/connections/search?' + new URLSearchParams({ id: $('cnsel').value, q: V('cnq'), scope: mine ? 'mine' : '' }));
+    msg.textContent = r.list.length ? '' : 'Nothing found.';
+    r.list.forEach(v => {
+      const d = document.createElement('div'); d.style.cssText = 'display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #e5e7eb';
+      const im = document.createElement('img'); im.src = v.thumb || ''; im.style.cssText = 'width:96px;height:54px;object-fit:cover;border-radius:6px;background:#eee'; im.referrerPolicy = 'no-referrer';
+      const tx = document.createElement('div'); tx.style.flex = '1'; const b1 = document.createElement('b'); b1.textContent = v.title; const sm = document.createElement('small'); sm.style.display = 'block'; sm.textContent = v.by || ''; tx.append(b1, sm);
+      const ad = document.createElement('button'); ad.className = 'btn'; ad.textContent = 'Add';
+      const src = (conns.find(c => c.id === $('cnsel').value) || {}).name || 'Link';
+      ad.onclick = async () => { ad.disabled = true; try{ await api('/api/link', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ items:[{ title: v.title, url: v.url, source: src }] }) }); ad.textContent = 'Added'; load(); }catch(e){ ad.disabled = false; msg.textContent = e.message; } };
+      d.append(im, tx, ad); box.appendChild(d);
+    });
+  }catch(e){ msg.textContent = e.message; }
+}
+$('cp').onchange = fillPreset; $('cadd').onclick = saveConn; $('cngo').onclick = () => cnSearch(false); $('cnmine').onclick = () => cnSearch(true);
+$('cnq').addEventListener('keydown', e => { if(e.key === 'Enter') cnSearch(false); });
+
+
+$('go').onclick = signIn; $('pw').addEventListener('keydown', e => { if(e.key === 'Enter') signIn(); });
+$('out').onclick = signOut;
+$('drop').onclick = () => $('file').click(); $('file').onchange = e => { takeFiles([...e.target.files]); e.target.value = ''; };
+['dragover','dragenter'].forEach(t => $('drop').addEventListener(t, e => { e.preventDefault(); $('drop').classList.add('over'); }));
+['dragleave','drop'].forEach(t => $('drop').addEventListener(t, e => { e.preventDefault(); $('drop').classList.remove('over'); }));
+$('drop').addEventListener('drop', e => takeFiles([...e.dataTransfer.files]));
+(async () => { try{ const t = sessionStorage.getItem('ts_tok'); if(t){ tok = t; await load(); show(true); loadConns(); } }catch(e){ tok = null; } })();
+
+/* ---------- Embed pages ---------- */
+let pg = null, pgItems = [];
+const pgDef = () => ({ direct:false, mirror:false, t:0, b:0, m:[], lock:false, block:false, kb:false, z:true });
+function renderPages(list){
+  pgItems = list;
+  $('pglist').innerHTML = list.length ? list.map(v => `<div class="row"><div class="t"><b>${esc(v.title)}<span class="tag">Page</span></b><span>Ascent address: <code>${esc(v.url)}</code></span></div><button class="btn ghost" data-pe="${esc(v.id)}">Edit</button><button class="btn red" data-pd="${esc(v.id)}">Delete</button></div>`).join('') : '';
+  $('pglist').querySelectorAll('[data-pe]').forEach(b => b.onclick = () => pgOpen(pgItems.find(x => x.id === b.dataset.pe)));
+  $('pglist').querySelectorAll('[data-pd]').forEach(b => b.onclick = async () => { if(!confirm('Delete this page? Rewards that use it will stop working. Your website is not touched.')) return; b.disabled = true; try{ await api('/api/delete', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ id: b.dataset.pd }) }); if(pg && pg.id === b.dataset.pd) pgReset(); await load(); }catch(e){ alert(e.message); b.disabled = false; } });
+}
+function pgReset(){ pg = null; $('pged').classList.add('hide'); $('pgfr').removeAttribute('src'); $('pgt').value = ''; $('pgu').value = ''; $('pgmsg').textContent = ''; }
+function pgSync(){ const c = pg.cfg; $('pgtr').value = $('pgtn').value = c.t; $('pgbr').value = $('pgbn').value = c.b; $('pglock').checked = c.lock; $('pgblock').checked = c.block; $('pgkb').checked = c.kb; $('pgdirect').checked = !!c.direct; $('pgmirror').checked = !!c.mirror; $('pgz').checked = c.z !== false; }
+function pgPush(){ try{ $('pgfr').contentWindow.postMessage({ t:'aa-cfg', cfg: pg.cfg }, location.origin); }catch(e){} }
+async function pgOpen(v){
+  pg = { id: v.id, cfg: { ...pgDef(), ...(v.cfg || {}), m: (v.cfg && v.cfg.m || []).map(x => ({ ...x })) } };
+  $('pgt').value = v.title; $('pgu').value = v.target || v.url; $('pged').classList.remove('hide'); pgSync();
+  $('pgmsg').className = 'msg'; $('pgmsg').textContent = '';
+  try{ const r = await api('/api/page/preview?id=' + encodeURIComponent(v.id)); $('pgfr').src = r.url + '&edit=1'; }catch(e){ $('pgmsg').textContent = e.message; }
+  $('pgbox').scrollIntoView({ block:'nearest' });
+}
+async function pgSave(preview){
+  const title = $('pgt').value.trim(), url = $('pgu').value.trim().replace(/^http:\/\//i, 'https://');
+  if(!/^https:\/\//i.test(url)){ $('pgmsg').className = 'msg'; $('pgmsg').textContent = 'Enter the address starting with https://'; return null; }
+  $('pgmsg').className = 'msg'; $('pgmsg').textContent = 'Saving…';
+  try{
+    const v = await api('/api/page', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ id: pg && pg.id, title: title || new URL(url).hostname, url, cfg: pg ? pg.cfg : pgDef() }) });
+    $('pgmsg').className = 'msg ok'; $('pgmsg').textContent = 'Saved.';
+    await load(); if(preview || !pg) await pgOpen(v);
+    return v;
+  }catch(e){ $('pgmsg').className = 'msg'; $('pgmsg').textContent = e.message; return null; }
+}
+$('pgshow').onclick = () => pgSave(true);
+$('pgsave').onclick = () => pgSave(false);
+$('pgnew').onclick = pgReset;
+$('pgfr').addEventListener('load', pgPush);
+window.addEventListener('message', e => { if(e.origin !== location.origin || !e.data || e.data.t !== 'aa-cfg' || !pg || e.source !== $('pgfr').contentWindow) return; pg.cfg = e.data.cfg; pgSync(); });
+const pgNum = (v, mx) => Math.max(0, Math.min(mx, parseInt(v, 10) || 0));
+[['pgtr','t',1500],['pgtn','t',1500],['pgbr','b',400],['pgbn','b',400]].forEach(([id,k,mx]) => $(id).addEventListener('input', e => { if(!pg) return; pg.cfg[k] = pgNum(e.target.value, mx); pgSync(); pgPush(); }));
+[['pglock','lock'],['pgblock','block'],['pgkb','kb'],['pgz','z']].forEach(([id,k]) => $(id).addEventListener('change', e => { if(!pg) return; pg.cfg[k] = e.target.checked; pgPush(); }));
+$('pgdirect').addEventListener('change', e => { if(!pg) return; pg.cfg.direct = e.target.checked; if(e.target.checked) pg.cfg.mirror = false; pgSave(true); });
+$('pgmirror').addEventListener('change', e => { if(!pg) return; pg.cfg.mirror = e.target.checked; if(e.target.checked) pg.cfg.direct = false; pgSave(true); });
+$('pgbox1').onclick = () => { if(!pg) return; pg.cfg.m.push({ x:5, y:5, w:30, h:10, s:0 }); pgPush(); };
+$('pgshield').onclick = () => { if(!pg) return; pg.cfg.m.push({ x:5, y:20, w:30, h:10, s:1 }); pgPush(); };
+</script>
+</body>
+</html>
