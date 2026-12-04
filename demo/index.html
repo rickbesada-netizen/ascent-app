@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Protection test page</title>
+<style>
+body{font-family:Inter,Arial,sans-serif;margin:0;background:#f4f5fb;color:#1f2547}
+header{background:#1f2547;color:#fff;padding:14px 20px;font-weight:700}
+nav{display:flex;gap:6px;padding:10px 20px;background:#fff;border-bottom:1px solid #dde}
+nav a{padding:8px 14px;border-radius:8px;text-decoration:none;color:#4f46e5;cursor:pointer}
+nav a.on{background:#4f46e5;color:#fff}
+main{padding:20px;max-width:760px}
+.card{background:#fff;border:1px solid #dde;border-radius:10px;padding:16px;margin:0 0 14px}
+input{padding:9px;border:1px solid #bbc;border-radius:8px;width:60%}
+button{padding:9px 14px;border:0;border-radius:8px;background:#4f46e5;color:#fff;cursor:pointer}
+#count{font-weight:700}
+.pane{display:none}.pane.on{display:block}
+li{margin:6px 0}
+</style></head><body>
+<header>Protection test page</header>
+<nav>
+ <a data-t="home" class="on">Home</a><a data-t="search">Search</a><a data-t="links">Links</a><a data-t="text">Text</a>
+</nav>
+<main>
+ <div class="pane on" id="home"><div class="card"><h3>Click test</h3>
+  <p>Press the button. The number should go up.</p>
+  <button id="btn">Clicked <span id="count">0</span> times</button></div></div>
+ <div class="pane" id="search"><div class="card"><h3>Search test</h3>
+  <p>Type something and press Search or Enter.</p>
+  <input id="q" placeholder="Type here"> <button id="go">Search</button>
+  <p id="res"></p></div></div>
+ <div class="pane" id="links"><div class="card"><h3>Link test</h3>
+  <p>Hover over these. Their addresses should stay hidden. Left click should still work.</p>
+  <ul><li><a href="/demo/page2.html">Open page two</a></li>
+  <li><a href="/demo/page2.html" target="_blank">Same link (new tab)</a></li></ul></div></div>
+ <div class="pane" id="text"><div class="card"><h3>Select test</h3>
+  <p>You should be able to select and scroll this text. Right click, open in new tab and copy link should be blocked.</p>
+  <p>The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog.</p></div></div>
+</main>
+<script>
+document.querySelectorAll('nav a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();
+ document.querySelectorAll('nav a').forEach(x=>x.classList.remove('on'));a.classList.add('on');
+ document.querySelectorAll('.pane').forEach(p=>p.classList.remove('on'));document.getElementById(a.dataset.t).classList.add('on');}));
+var n=0;document.getElementById('btn').addEventListener('click',()=>{document.getElementById('count').textContent=++n});
+function s(){document.getElementById('res').textContent='You searched for: '+document.getElementById('q').value}
+document.getElementById('go').addEventListener('click',s);
+document.getElementById('q').addEventListener('keydown',e=>{if(e.key==='Enter')s()});
+</script></body></html>
