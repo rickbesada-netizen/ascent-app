@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Ascent Academy</title>
+<title>Self-Development School</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1E1B4B">
 <meta name="mobile-web-app-capable" content="yes">
@@ -35,7 +35,7 @@
   .login-brand .mark{font-size:24px;font-weight:600;}
   .login-brand .tag{color:var(--text-faint);font-size:12.5px;margin-top:4px;}
   .tabs{display:flex;background:var(--bg-elevated);border-radius:8px;padding:3px;margin-bottom:20px;}
-  .tabs button{flex:1;all:unset;text-align:center;padding:8px 0;font-size:13.5px;border-radius:6px;cursor:pointer;color:var(--text-dim);}
+  .tabs button{all:unset;flex:1;text-align:center;padding:8px 0;font-size:13.5px;border-radius:6px;cursor:pointer;color:var(--text-dim);}
   .tabs button.active{background:var(--accent-brass);color:#fff;font-weight:600;}
   .field{margin-bottom:14px;}
   .field label{display:block;font-size:12.5px;color:var(--text-dim);margin-bottom:6px;}
@@ -694,7 +694,7 @@
 <div id="login-screen">
   <div class="login-card">
     <div class="login-brand">
-      <div class="mark serif">Ascent Academy</div>
+      <div class="mark serif">Self-Development School</div>
       <div class="tag">Self-development · English · Math</div>
     </div>
     <div class="tabs">
@@ -751,14 +751,14 @@
       <div class="auth-success" id="signup-success" style="display:none;"></div>
     </form>
 
-    <div class="auth-note">Real Supabase email/password accounts. Confirm-email is required — check your inbox after signing up.</div>
+    <div class="auth-note">After signing up, check your inbox to confirm your email, then log in.</div>
   </div>
 </div>
 
 <!-- ================= PENDING APPROVAL ================= -->
 <div id="pending-screen" style="display:none;min-height:100vh;align-items:center;justify-content:center;padding:24px;">
   <div class="login-card" style="text-align:center;">
-    <div class="login-brand"><div class="mark serif">Ascent Academy</div></div>
+    <div class="login-brand"><div class="mark serif">Self-Development School</div></div>
     <h2 style="font-size:18px;margin:0 0 10px;">Awaiting approval</h2>
     <p id="pending-msg" style="color:var(--text-dim);font-size:13.5px;line-height:1.6;"></p>
     <button class="submit-btn" id="pending-check" style="margin-top:8px;">Check again</button><br>
@@ -984,7 +984,7 @@
 
     <section class="view" id="view-courses">
       <div class="eyebrow-row">
-        <div><h1 class="page-title serif">Courses</h1><div class="page-sub">Pick a course to work in. Ascent Academy is always available; others need a request approved by that course's teacher or a director.</div></div>
+        <div><h1 class="page-title serif">Courses</h1><div class="page-sub">Pick a course to work in. Self-Development School is always available; others need a request approved by that course's teacher or a director.</div></div>
       </div>
       <div class="new-course-form" id="new-course-form" style="display:none;">
         <label>New course name</label><input type="text" id="course-name">
@@ -1338,7 +1338,7 @@ let currentDetailModule = null;
 let currentModuleSubject = 'selfdev';
 let allStudents = [];
 let activeCourseId = null;
-let activeCourseName = 'Ascent Academy';
+let activeCourseName = 'Self-Development School';
 
 function todayStr(){ return new Date().toISOString().slice(0,10); }
 
@@ -1425,7 +1425,7 @@ document.getElementById('logout-btn').addEventListener('click', async () => {
   deletePersonal('session');
   session = null;
   activeCourseId = null;
-  activeCourseName = 'Ascent Academy';
+  activeCourseName = 'Self-Development School';
   document.getElementById('app').classList.remove('show');
   document.getElementById('login-screen').style.display = 'flex';
 });
@@ -2167,7 +2167,7 @@ async function listApprovedCourseStudentUids(courseId){
 function switchCourseContext(courseId, name){
   activeCourseId = courseId;
   activeCourseName = name;
-  showToast(courseId ? `Now viewing ${name}` : 'Back to Ascent Academy');
+  showToast(courseId ? `Now viewing ${name}` : 'Back to Self-Development School');
   refreshCourseConfig().catch(()=>{});
   switchView('announcements');
 }
@@ -2234,10 +2234,10 @@ async function renderCoursesView(){
   // Built-in course card
   const builtIn = document.createElement('div');
   builtIn.className = 'course-card';
-  builtIn.innerHTML = `<h3>Ascent Academy</h3><p>Self-Development, English, and Math — the core curriculum.</p>
+  builtIn.innerHTML = `<h3>Self-Development School</h3><p>Self-Development, English, and Math — the core curriculum.</p>
     <div class="course-card-footer"><span class="member-tag approved">Always available</span>
     <button class="go-btn small">${activeCourseId ? 'Switch back' : 'Currently viewing'}</button></div>`;
-  builtIn.querySelector('button').addEventListener('click', () => switchCourseContext(null, 'Ascent Academy'));
+  builtIn.querySelector('button').addEventListener('click', () => switchCourseContext(null, 'Self-Development School'));
   list.appendChild(builtIn);
 
   for(const c of courses){
@@ -2554,7 +2554,7 @@ function kebab(items){
 }
 function initials(name){ return (name||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('') || '?'; }
 function homeView(){ return session && session.role === 'student' ? 'dashboard' : 'roster'; }
-function courseLabel(){ return activeCourseId ? activeCourseName : 'Ascent Academy'; }
+function courseLabel(){ return activeCourseId ? activeCourseName : 'Self-Development School'; }
 function courseKey(){ return activeCourseId || 'builtin'; }
 function bodyToHtml(txt){
   const t = txt || '';
@@ -4584,10 +4584,10 @@ function wireSettingsSide(host, d, draw){
   $('sd-cal').addEventListener('click', () => switchView('calendar'));
   $('sd-conclude').addEventListener('click', async () => { if(!d.cfg.concluded && !confirm('Conclude this course? It is marked as finished (content is kept).')) return; d.cfg = await saveCourseSettings({ concluded: !d.cfg.concluded }); draw(); showToast(d.cfg.concluded ? 'Course concluded' : 'Course reopened'); });
   $('sd-delete').addEventListener('click', async () => {
-    if(!activeCourseId){ showToast('The built-in Ascent Academy course can’t be deleted'); return; }
+    if(!activeCourseId){ showToast('The built-in Self-Development School course can’t be deleted'); return; }
     if(session.role !== 'director'){ showToast('Only a director can delete a course'); return; }
     if(!confirm(`Permanently delete “${activeCourseName}” and all its content?`)) return;
-    try{ await pgFetch(`/courses?id=eq.${activeCourseId}`, { method:'DELETE', headers:{'Prefer':'return=minimal'} }); showToast('Course deleted'); switchCourseContext(null, 'Ascent Academy'); switchView('courses'); }catch(err){ showToast(err.message || 'Could not delete'); }
+    try{ await pgFetch(`/courses?id=eq.${activeCourseId}`, { method:'DELETE', headers:{'Prefer':'return=minimal'} }); showToast('Course deleted'); switchCourseContext(null, 'Self-Development School'); switchView('courses'); }catch(err){ showToast(err.message || 'Could not delete'); }
   });
   $('sd-copy').addEventListener('click', () => openModal({ title:'Copy this Course', width:480, footerHTML:'<button class="cv-btn" data-close>Close</button>', bodyHTML:'<p style="margin-top:0;">To copy a course: <strong>1)</strong> choose <em>Export Course Content</em> here, <strong>2)</strong> create the new course on the Courses page, then <strong>3)</strong> open it and choose <em>Import Course Content</em>.</p><p class="cv-hint">Pages, assignments and modules (with their items) are copied. Quizzes, files and student data are not.</p>' }));
   $('sd-export').addEventListener('click', async () => { try{ const x = await loadModulesData(); await exportCourseContent(x); }catch(e){ showToast(e.message); } });
@@ -4622,7 +4622,7 @@ function tabDetails(body, d, o){
   const c = d.cfg;
   body.innerHTML = `<h2 style="font-size:30px;font-weight:500;margin:18px 0 22px;">Course Details</h2><div style="max-width:880px;">
     <div class="set-row"><label>Image:</label><div><div id="st-img" style="width:260px;height:150px;border:1px solid #1F2937;display:flex;align-items:center;justify-content:center;background:#fff center/cover;${c.image ? `background-image:url('${c.image}')` : ''}"><button class="cv-btn" id="st-choose">Choose Image</button></div>${c.image ? '<a class="open" id="st-rmimg" style="font-size:13px;">Remove image</a>' : ''}</div></div>
-    <div class="set-row"><label for="st-name">Name:</label><div><input class="cv-input" id="st-name" value="${esc(d.course ? d.course.name : 'Ascent Academy')}" ${o.canName ? '' : 'disabled'}>${o.canName ? '' : '<div class="cv-hint">Only a director can rename a course.</div>'}</div></div>
+    <div class="set-row"><label for="st-name">Name:</label><div><input class="cv-input" id="st-name" value="${esc(d.course ? d.course.name : 'Self-Development School')}" ${o.canName ? '' : 'disabled'}>${o.canName ? '' : '<div class="cv-hint">Only a director can rename a course.</div>'}</div></div>
     <div class="set-row"><label for="st-code">Course Code:</label><div><input class="cv-input" id="st-code" value="${esc(c.code || '')}" placeholder="e.g. ASC-101"></div></div>
     <div class="set-row"><label>Blueprint Course:</label><div style="padding-top:8px;">No</div></div>
     <div class="set-row"><label>Course Template:</label><div style="padding-top:8px;"><label style="color:#9CA3AF;"><input type="checkbox" disabled> Enable course as a Course Template</label></div></div>
@@ -4654,7 +4654,7 @@ function tabSections(body, d, o){
   const secs = d.cfg.sections || [];
   body.innerHTML = `<h2 style="font-size:24px;font-weight:500;margin:18px 0 6px;">Sections</h2><p class="cv-hint" style="margin-top:0;">Use sections to label sub-groups of the class (for example a morning and an afternoon class).</p>
     <div class="cv-tool"><button class="cv-btn primary" id="sc-add">${icon('plus','sm')} Section</button></div>
-    <div class="cv-wrap"><table class="cv-table"><thead><tr><th>Section</th><th>Students</th><th></th></tr></thead><tbody><tr><td>${esc(d.course ? d.course.name : 'Ascent Academy')} <span class="vis-badge">Default</span></td><td>${d.counts.students ?? '–'}</td><td></td></tr>${secs.map((s, i) => `<tr data-i="${i}"><td>${esc(s.name)}</td><td>–</td><td class="kb"></td></tr>`).join('')}</tbody></table></div>`;
+    <div class="cv-wrap"><table class="cv-table"><thead><tr><th>Section</th><th>Students</th><th></th></tr></thead><tbody><tr><td>${esc(d.course ? d.course.name : 'Self-Development School')} <span class="vis-badge">Default</span></td><td>${d.counts.students ?? '–'}</td><td></td></tr>${secs.map((s, i) => `<tr data-i="${i}"><td>${esc(s.name)}</td><td>–</td><td class="kb"></td></tr>`).join('')}</tbody></table></div>`;
   const save = async list => { d.cfg = await saveCourseSettings({ sections: list }); o.draw(); };
   body.querySelector('#sc-add').addEventListener('click', async () => { const v = await askForm({ title:'Add Section', ok:'Add', fields:[{ id:'n', label:'Section name' }] }); if(v && v.n.trim()) save([...secs, { id: String(Date.now()), name: v.n.trim() }]); });
   body.querySelectorAll('tr[data-i]').forEach(tr => { const i = +tr.dataset.i; tr.querySelector('.kb').appendChild(kebab([
@@ -5257,7 +5257,7 @@ tryRestoreSession();
   let deferred = null;
   window.addEventListener('beforeinstallprompt', e => {
     e.preventDefault(); deferred = e;
-    pill.innerHTML = '<span>Install Ascent Academy as an app</span><button class="go">Install</button><button class="x" aria-label="Dismiss">✕</button>';
+    pill.innerHTML = '<span>Install Self-Development School as an app</span><button class="go">Install</button><button class="x" aria-label="Dismiss">✕</button>';
     pill.querySelector('.go').addEventListener('click', async () => { pill.classList.remove('show'); deferred.prompt(); try{ await deferred.userChoice; }catch(_){} deferred = null; });
     pill.querySelector('.x').addEventListener('click', hide);
     pill.classList.add('show');

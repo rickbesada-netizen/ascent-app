@@ -1,7 +1,7 @@
 {
-  "name": "Ascent Academy",
+  "name": "Self-Development School",
   "short_name": "Ascent",
-  "description": "Ascent Academy learning platform",
+  "description": "Self-Development School learning platform",
   "id": "/",
   "start_url": "/?source=pwa",
   "scope": "/",
