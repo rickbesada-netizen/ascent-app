@@ -159,7 +159,7 @@ async function api(req, path) {
     else id = crypto.randomUUID();
     const meta = { id, kind: "page", title: String(b.title || host).slice(0, 200), url: u, cfg: cleanCfg(b.cfg), source: "Page", created: old ? old.created : new Date().toISOString() };
     await st.setJSON(`meta/${id}`, meta);
-    if (meta.cfg.mirror) await cfgStore().setJSON("mirror", { upstream: new URL(u).origin });
+    if (meta.cfg.mirror) { const mu = new URL(u); mu.hash = ""; await cfgStore().setJSON("mirror", { upstream: mu.pathname === "/" && !mu.search ? mu.origin : mu.href }); }
     return json(req, { ...meta, target: u, url: `${url.origin}/embed/${id}` });
   }
   if (path === "/api/page/preview" && req.method === "GET") {

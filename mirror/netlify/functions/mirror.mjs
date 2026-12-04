@@ -50,7 +50,8 @@ async function handle(req) {
   const hasBody = !["GET", "HEAD"].includes(req.method);
   let r;
   try {
-    r = await fetch(up.origin + url.pathname + url.search, { method: req.method, headers, body: hasBody ? await req.arrayBuffer() : undefined, redirect: "manual" });
+    const startHere = url.pathname === "/" && !url.search && (up.pathname !== "/" || up.search);
+    r = await fetch(up.origin + (startHere ? up.pathname + up.search : url.pathname + url.search), { method: req.method, headers, body: hasBody ? await req.arrayBuffer() : undefined, redirect: "manual" });
   } catch { return note("Could not reach your website.", 502); }
 
   const out = new Headers();
