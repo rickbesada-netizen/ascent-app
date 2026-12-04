@@ -2769,6 +2769,12 @@ document.getElementById('g-history').addEventListener('click', openHistory);
 document.getElementById('g-help').addEventListener('click', openHelp);
 document.getElementById('g-collapse').addEventListener('click', () => document.body.classList.toggle('gnav-collapsed'));
 document.getElementById('burger').addEventListener('click', () => document.body.classList.toggle('cnav-hidden'));
+/* phones: course menu starts hidden, opens with the menu button, closes after you pick a page */
+(function(){
+  const mq = window.matchMedia('(max-width:860px)');
+  if(mq.matches) document.body.classList.add('cnav-hidden');
+  document.querySelectorAll('#course-nav button[data-view]').forEach(b => b.addEventListener('click', () => { if(mq.matches) document.body.classList.add('cnav-hidden'); }));
+})();
 
 /* ===========================================================
    THREAD VIEW (used by announcements and discussions, like Canvas)
