@@ -15,7 +15,7 @@ iframe{width:100%;height:100%;border:0;display:block;background:#fff}
 .m .rh{position:absolute;right:0;bottom:0;width:16px;height:16px;background:#818CF8;cursor:nwse-resize}
 .m .rx{position:absolute;right:4px;top:4px;width:20px;height:20px;border-radius:50%;background:#fff;color:#111;font:700 13px/20px Inter,sans-serif;text-align:center;cursor:pointer}
 .bl{position:absolute;inset:0;z-index:4;background:transparent}
-.bar{position:absolute;right:8px;bottom:8px;z-index:6;display:flex;gap:4px;background:rgba(17,24,39,.78);border-radius:8px;padding:4px}
+.bar{position:absolute;right:8px;top:8px;z-index:6;display:flex;gap:4px;background:rgba(17,24,39,.78);border-radius:8px;padding:4px}
 .bar button{all:unset;cursor:pointer;color:#fff;min-width:28px;text-align:center;font:600 14px/26px Inter,sans-serif;border-radius:6px}
 .bar span{color:#fff;font:600 12px/26px Inter,sans-serif;min-width:40px;text-align:center}
 .hint{position:absolute;left:8px;bottom:8px;z-index:6;background:rgba(17,24,39,.78);color:#fff;font:600 12px/1.4 Inter,sans-serif;border-radius:8px;padding:5px 9px}`;
