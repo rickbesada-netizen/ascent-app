@@ -992,6 +992,7 @@
         <div style="margin-top:10px;"><button class="go-btn small" id="course-create">Create course</button></div>
       </div>
       <div id="teacher-approvals-panel"></div>
+      <div id="roles-panel"></div>
       <div id="courses-list"></div>
     </section>
 
@@ -2171,6 +2172,42 @@ function switchCourseContext(courseId, name){
   switchView('announcements');
 }
 
+/* Director only: promote students to teachers, teachers to directors, or step anyone back down. */
+async function renderRolesPanel(){
+  const panel = document.getElementById('roles-panel');
+  if(!panel) return;
+  if(session.role !== 'director'){ panel.innerHTML = ''; return; }
+  const people = (await pgFetch('/profiles?approved=eq.true&select=id,email,display_name,role&order=display_name.asc')) || [];
+  const rank = { director:0, teacher:1, student:2 };
+  people.sort((a,b) => (rank[a.role] ?? 3) - (rank[b.role] ?? 3) || (a.display_name||'').localeCompare(b.display_name||''));
+  panel.innerHTML = `<div class="course-card"><h3>Accounts and roles</h3>
+    <p style="font-size:12.5px;margin:0 0 8px;">Change what each person can do. Teachers can run classes. Directors can do everything, including changing these roles.</p>
+    <input id="roles-search" placeholder="Search by name or email" style="width:100%;margin:0 0 8px;padding:8px;border:1px solid var(--line,#ccc);border-radius:4px;">
+    <div id="roles-list">` + people.map(p => {
+      const me = p.id === session.uid;
+      return `<div class="pending-req-row roles-row" data-q="${esc((p.display_name||'') + ' ' + p.email).toLowerCase()}"><span>${esc(p.display_name||p.email)} <span style="color:var(--text-dim);font-size:12px;">${esc(p.email)}</span>${me?' <span class="member-tag approved">you</span>':''}</span>
+        <select class="role-select" data-uid="${p.id}" data-name="${esc(p.display_name||p.email)}" data-was="${p.role}" ${me?'disabled title="You cannot change your own role"':''}>
+          ${['student','teacher','director'].map(r => `<option value="${r}" ${r===p.role?'selected':''}>${r[0].toUpperCase()+r.slice(1)}</option>`).join('')}
+        </select></div>`;
+    }).join('') + `</div></div>`;
+  document.getElementById('roles-search').addEventListener('input', e => {
+    const q = e.target.value.trim().toLowerCase();
+    panel.querySelectorAll('.roles-row').forEach(r => { r.style.display = r.dataset.q.includes(q) ? '' : 'none'; });
+  });
+  panel.querySelectorAll('.role-select').forEach(sel => sel.addEventListener('change', async () => {
+    const to = sel.value, was = sel.dataset.was;
+    if(to === 'director' && !confirm(sel.dataset.name + ' will become a director with full control, including over your account roles. Continue?')){ sel.value = was; return; }
+    if(was === 'director' && !confirm(sel.dataset.name + ' will lose director access. Continue?')){ sel.value = was; return; }
+    sel.disabled = true;
+    try{
+      const res = await pgFetch('/profiles?id=eq.' + sel.dataset.uid, { method:'PATCH', headers:{'Prefer':'return=representation'}, body: JSON.stringify({ role: to }) });
+      if(!res || !res.length || res[0].role !== to) throw new Error('not saved');
+      sel.dataset.was = to; showToast(sel.dataset.name + ' is now a ' + to);
+    }catch(e){ sel.value = was; showToast('Could not change the role. Make sure you are logged in as a director.'); }
+    sel.disabled = false;
+  }));
+}
+
 async function renderCoursesView(){
   const isDirector = session.role === 'director';
   document.getElementById('new-course-form').style.display = isDirector ? 'block' : 'none';
@@ -2187,6 +2224,7 @@ async function renderCoursesView(){
       });
     } else { approvalsPanel.innerHTML = ''; }
   } else { approvalsPanel.innerHTML = ''; }
+  renderRolesPanel().catch(()=>{});
 
   const list = document.getElementById('courses-list');
   list.innerHTML = '<div class="course-card">Loading…</div>';
