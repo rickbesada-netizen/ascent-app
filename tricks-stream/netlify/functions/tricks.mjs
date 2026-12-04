@@ -159,7 +159,7 @@ async function api(req, path) {
     else id = crypto.randomUUID();
     const meta = { id, kind: "page", title: String(b.title || host).slice(0, 200), url: u, cfg: cleanCfg(b.cfg), source: "Page", created: old ? old.created : new Date().toISOString() };
     await st.setJSON(`meta/${id}`, meta);
-    if (meta.cfg.mirror) { const mu = new URL(u); mu.hash = ""; await cfgStore().setJSON("mirror", { upstream: mu.pathname === "/" && !mu.search ? mu.origin : mu.href }); }
+    if (meta.cfg.mirror) { const mu = new URL(u); mu.hash = ""; const rec = { upstream: mu.pathname === "/" && !mu.search ? mu.origin : mu.href }; await cfgStore().setJSON("mirror", rec); await cfgStore().setJSON("mirror:" + id, rec); }
     return json(req, { ...meta, target: u, url: `${url.origin}/embed/${id}` });
   }
   if (path === "/api/page/preview" && req.method === "GET") {
@@ -206,7 +206,7 @@ async function embed(req, url) {
   const meta = await store().get(`meta/${id}`, { type: "json" });
   if (!meta || meta.kind !== "page") return locked(404);
   const rexp = Math.min(exp, Math.floor(Date.now() / 1000) + 4 * 3600);
-  const mirrorUrl = (() => { try { const t = new URL(meta.url); return MIRROR + t.pathname + t.search; } catch { return meta.url; } })();
+  const mirrorUrl = (() => { try { const t = new URL(meta.url); return MIRROR + t.pathname + (t.search ? t.search + "&" : "?") + "__p=" + meta.id; } catch { return meta.url; } })();
   const src = meta.cfg && meta.cfg.mirror ? mirrorUrl : meta.cfg && meta.cfg.direct ? meta.url : `${url.origin}/relay?pid=${id}&exp=${rexp}&sig=${hmac(`relayp|${id}|${rexp}`)}`;
   return new Response(embedPage({ ...(meta.cfg || {}), mode: meta.cfg && meta.cfg.mirror ? "mirror" : meta.cfg && meta.cfg.direct ? "direct" : "relay" }, src, preview && url.searchParams.get("edit") === "1", meta.title), { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": `frame-ancestors 'self' ${ASCENT}`, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" } });
 }
@@ -334,7 +334,7 @@ export default async (req) => {
   if (url.pathname.startsWith("/api/")) return api(req, url.pathname);
   if (url.pathname.startsWith("/videos/")) return play(req, url);
   if (url.pathname === "/relay") return relay(req, url);
-  if (url.pathname === "/mirror-config") { const c = await cfgStore().get("mirror", { type: "json" }); return new Response(JSON.stringify({ upstream: c && c.upstream || "" }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } }); }
+  if (url.pathname === "/mirror-config") { const pid = (url.searchParams.get("id") || "").toLowerCase(); let c = UUID.test(pid) ? await cfgStore().get("mirror:" + pid, { type: "json" }) : null; if (!c) c = await cfgStore().get("mirror", { type: "json" }); return new Response(JSON.stringify({ upstream: c && c.upstream || "" }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } }); }
   if (url.pathname.startsWith("/embed/")) return embed(req, url);
   return new Response("Not found", { status: 404 });
 };

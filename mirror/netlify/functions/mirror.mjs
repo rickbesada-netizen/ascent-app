@@ -11,12 +11,15 @@ const DROP_RES = new Set(["content-encoding", "content-length", "transfer-encodi
 let lockdown = "";
 try { lockdown = readFileSync(new URL("./lockdown-src.txt", import.meta.url), "utf8"); } catch { try { lockdown = readFileSync("netlify/functions/lockdown-src.txt", "utf8"); } catch { lockdown = ""; } }
 
-let cached = { at: 0, v: "" };
-async function upstreamFromTricks() {   // the website address you pasted in Tricks Stream (Embed pages > Use the mirror)
-  if (Date.now() - cached.at < 60000) return cached.v;
-  try { const r = await fetch("https://tricks-stream.netlify.app/mirror-config", { headers: { "cache-control": "no-cache" } }); const j = await r.json(); cached = { at: Date.now(), v: String(j.upstream || "") }; } catch { cached.at = Date.now() - 50000; }
-  return cached.v;
+const cache = new Map();
+async function upstreamFromTricks(id) {   // the website address you pasted in Tricks Stream for this page (Embed pages > Use the mirror)
+  const k = id || "";
+  const hit = cache.get(k);
+  if (hit && Date.now() - hit.at < 60000) return hit.v;
+  try { const r = await fetch("https://tricks-stream.netlify.app/mirror-config" + (id ? "?id=" + id : ""), { headers: { "cache-control": "no-cache" } }); const j = await r.json(); cache.set(k, { at: Date.now(), v: String(j.upstream || "") }); } catch { cache.set(k, { at: Date.now() - 50000, v: hit ? hit.v : "" }); }
+  return cache.get(k).v;
 }
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const note = (msg, status = 200) => new Response(`<!doctype html><meta charset="utf-8"><body style="font:16px system-ui;padding:32px;background:#111;color:#fff">${msg}</body>`, { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": `frame-ancestors ${FRAMERS}` } });
 
 export function rewriteText(text, up, mirrorOrigin) {
@@ -37,8 +40,12 @@ export default async (req) => {
 async function handle(req) {
   const url = new URL(req.url);
   const mirrorOrigin = url.origin;
+  const qp = (url.searchParams.get("__p") || "").toLowerCase();
+  url.searchParams.delete("__p");
+  const ck = /(?:^|;\s*)__mp=([0-9a-f-]{36})/i.exec(req.headers.get("cookie") || "");
+  const pageId = UUID.test(qp) ? qp : (ck ? ck[1].toLowerCase() : "");
   let up;
-  try { up = new URL(process.env.UPSTREAM || await upstreamFromTricks()); } catch { return note("The mirror is not set up yet. Open Tricks Stream, go to Embed pages, paste your website address and tick Use the mirror.", 503); }
+  try { up = new URL(process.env.UPSTREAM || await upstreamFromTricks(pageId)); } catch { return note("The mirror is not set up yet. Open Tricks Stream, go to Embed pages, paste your website address and tick Use the mirror.", 503); }
   if (up.protocol !== "https:" || up.host === url.host) return note("The UPSTREAM setting must be your own https website address.", 503);
   if (url.pathname === "/__lockdown.js") return new Response(lockdown, { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "public, max-age=300" } });
 
@@ -56,6 +63,7 @@ async function handle(req) {
 
   const out = new Headers();
   r.headers.forEach((v, k) => { if (!DROP_RES.has(k.toLowerCase())) out.set(k, v); });
+  if (UUID.test(qp)) out.append("set-cookie", `__mp=${qp}; Path=/; Secure; SameSite=None; Partitioned; Max-Age=86400`);
   (r.headers.getSetCookie ? r.headers.getSetCookie() : []).forEach((c) => out.append("set-cookie", fixCookie(c)));
   const loc = r.headers.get("location");
   if (loc) { try { const l = new URL(loc, up.origin + url.pathname); out.set("location", l.origin === up.origin ? mirrorOrigin + l.pathname + l.search + l.hash : loc); } catch {} }
