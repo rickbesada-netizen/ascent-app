@@ -36,22 +36,4 @@
     const sh = document.createElement('style'); sh.textContent = 'a[data-ah]{cursor:pointer}'; document.head.appendChild(sh);
   }
   document.querySelectorAll('a[target="_blank"]').forEach(a => { a.removeAttribute('target'); });
-
-  /* hide the host's "Powered by ..." badge (Netlify injects it into the page) */
-  (function(){
-    const hide = root => { try{
-      const all = root.querySelectorAll ? root.querySelectorAll('*') : [];
-      all.forEach(el => {
-        if(el.shadowRoot) hide(el.shadowRoot);
-        const t = (el.textContent || '').trim();
-        if(t.length < 40 && /^powered by\s+netlify$/i.test(t) || /netlify[-_]?(hud|badge|drawer)/i.test((el.tagName||'') + ' ' + (el.id||'') + ' ' + (el.className && el.className.toString ? el.className.toString() : ''))){
-          let n = el; for(let i=0;i<3 && n.parentElement && n.parentElement !== document.body && (n.parentElement.textContent||'').trim().length < 40;i++) n = n.parentElement;
-          n.style.setProperty('display','none','important');
-        }
-      });
-    }catch(_){} };
-    const run = () => hide(document);
-    new MutationObserver(run).observe(document.documentElement, {childList:true, subtree:true});
-    run(); setTimeout(run, 500); setTimeout(run, 2000);
-  })();
 })();
