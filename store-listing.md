@@ -1,14 +1,14 @@
 # Store listing text (edit freely)
-**App name:** Ascent Academy
+**App name:** Self-Development School
 **Short description (80 chars):** Your school’s lessons, assignments, quizzes, points and rewards in one app.
 **Full description:**
-Ascent Academy is the learning platform for students and teachers of Ascent Academy.
+Self-Development School is the learning platform for students and teachers of Self-Development School.
 • Follow courses, modules and pages in a clean, Canvas-style layout
 • Hand in assignments and take quizzes
 • See grades, announcements, calendar and attendance
 • Earn points for your work and spend them on reward videos
 • Teachers can mark work, post announcements and manage classes
-An Ascent Academy account is required. Accounts are for enrolled students and staff.
+An Self-Development School account is required. Accounts are for enrolled students and staff.
 **Category:** Education   **Contact:** info@activeviewpoint.com   **Privacy policy:** https://selfdevelopmentschool.netlify.app/privacy.html
 **Account deletion URL:** https://selfdevelopmentschool.netlify.app/delete-account.html
 

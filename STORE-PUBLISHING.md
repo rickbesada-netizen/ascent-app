@@ -1,4 +1,4 @@
-# Publishing Ascent Academy to Google Play and the Apple App Store
+# Publishing Self-Development School to Google Play and the Apple App Store
 
 Both apps open your live website (selfdevelopmentschool.netlify.app), so website updates reach the apps
 without a new store release. You only re-release when you change the app shell, icon or version.
@@ -27,7 +27,7 @@ accounts may need a closed test with testers for a set period before production,
 
 ## 2. Apple App Store (iPhone)
 You do: join the Apple Developer Program (about US$99 per year; individuals or organisations; organisations need a D-U-N-S number).
-1. developer.apple.com -> Identifiers -> create App ID `com.ascentacademy.app`.
+1. developer.apple.com -> Identifiers -> create App ID `com.selfdevelopmentschool.app`.
 2. App Store Connect -> My Apps -> New App with that bundle ID.
 3. Create an **Apple Distribution** certificate (needs a Mac once: Keychain Access -> Certificate Assistant -> Request a Certificate, upload, download, export as .p12 with a password).
 4. Create an **App Store** provisioning profile for the App ID using that certificate; download it.

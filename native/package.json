@@ -2,8 +2,8 @@
   "name": "ascent-academy-apps",
   "version": "1.0.0",
   "private": true,
-  "description": "Ascent Academy desktop (Windows, macOS) and mobile (Android, iOS) apps",
-  "author": "Ascent Academy",
+  "description": "Self-Development School desktop (Windows, macOS) and mobile (Android, iOS) apps",
+  "author": "Self-Development School",
   "main": "electron/main.js",
   "scripts": {
     "start": "electron .",
@@ -24,8 +24,8 @@
     "electron-builder": "^26.15.3"
   },
   "build": {
-    "appId": "com.ascentacademy.app",
-    "productName": "Ascent Academy",
+    "appId": "com.selfdevelopmentschool.app",
+    "productName": "Self-Development School",
     "directories": { "output": "dist", "buildResources": "build" },
     "files": ["electron/**", "app.config.json", "package.json"],
     "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.png" },

@@ -1,4 +1,4 @@
-# Ascent Academy apps (Windows, macOS, Android, iPhone)
+# Self-Development School apps (Windows, macOS, Android, iPhone)
 
 All four apps open your live site, so **every change you publish shows up in the apps
 automatically**. You never rebuild an app just because the website changed.
@@ -18,7 +18,7 @@ Do this after you rename the Netlify project.
 ## Windows and Mac
 Unsigned apps show a warning the first time.
 - Windows: "Windows protected your PC" then **More info** then **Run anyway**.
-- Mac: right-click the app then **Open**, or run `xattr -cr "/Applications/Ascent Academy.app"`.
+- Mac: right-click the app then **Open**, or run `xattr -cr "/Applications/Self-Development School.app"`.
 Signing certificates remove the warnings (Windows code-signing certificate, Apple Developer account).
 
 ## Android (store release: see ../STORE-PUBLISHING.md)

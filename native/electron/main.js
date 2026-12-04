@@ -1,4 +1,4 @@
-// Ascent Academy desktop app (Windows + macOS). Opens the live site in its own window,
+// Self-Development School desktop app (Windows + macOS). Opens the live site in its own window,
 // so every update you publish appears here automatically with no new installer.
 const { app, BrowserWindow, shell } = require('electron');
 const path = require('path');
