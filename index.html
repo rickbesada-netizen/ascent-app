@@ -707,6 +707,24 @@
       <div class="field"><label>Password</label><input type="password" id="login-password" autocomplete="current-password"></div>
       <button type="button" class="submit-btn" id="login-submit">Log in</button>
       <div class="auth-error" id="login-error"></div>
+      <div style="text-align:center;margin-top:12px;"><a href="#" id="forgot-link" style="font-size:12.5px;color:var(--accent-brass);">Forgot your password?</a></div>
+    </form>
+
+    <form id="forgot-form" style="display:none;">
+      <p style="font-size:13px;margin:0 0 12px;">Enter your account email. We will send you a link to choose a new password.</p>
+      <div class="field"><label>Email</label><input type="email" id="forgot-email" autocomplete="email"></div>
+      <button type="button" class="submit-btn" id="forgot-submit">Send reset link</button>
+      <div class="auth-error" id="forgot-error"></div>
+      <div class="auth-success" id="forgot-ok" style="display:none;"></div>
+      <div style="text-align:center;margin-top:12px;"><a href="#" id="forgot-back" style="font-size:12.5px;color:var(--accent-brass);">Back to log in</a></div>
+    </form>
+
+    <form id="reset-form" style="display:none;">
+      <p style="font-size:13px;margin:0 0 12px;">Choose a new password for your account.</p>
+      <div class="field"><label>New password</label><input type="password" id="reset-pw" autocomplete="new-password"></div>
+      <div class="field"><label>Repeat new password</label><input type="password" id="reset-pw2" autocomplete="new-password"></div>
+      <button type="button" class="submit-btn" id="reset-submit">Save new password</button>
+      <div class="auth-error" id="reset-error"></div>
     </form>
 
     <form id="signup-form" style="display:none;">
@@ -1480,6 +1498,7 @@ async function enterApp(){
 }
 
 async function tryRestoreSession(){
+  if(recoveryToken) return;
   const saved = getPersonal('session');
   if(!saved) return;
   try{
@@ -5132,6 +5151,56 @@ function setGreeting(){
 /* ===========================================================
    INIT
 =========================================================== */
+/* ---- forgot / reset password ---- */
+let recoveryToken = null;
+function showAuthForm(which){
+  ['login-form','signup-form','forgot-form','reset-form'].forEach(id => { document.getElementById(id).style.display = id===which ? 'block' : 'none'; });
+  document.querySelector('#login-screen .tabs').style.display = (which==='forgot-form' || which==='reset-form') ? 'none' : '';
+}
+document.getElementById('forgot-link').addEventListener('click', e => { e.preventDefault(); document.getElementById('forgot-email').value = document.getElementById('login-email').value; showAuthForm('forgot-form'); });
+document.getElementById('forgot-back').addEventListener('click', e => { e.preventDefault(); showAuthForm('login-form'); });
+document.getElementById('forgot-submit').addEventListener('click', async e => {
+  e.preventDefault();
+  const email = document.getElementById('forgot-email').value.trim();
+  const err = document.getElementById('forgot-error'), ok = document.getElementById('forgot-ok'), btn = e.target;
+  err.textContent = ''; ok.style.display = 'none';
+  if(!email){ err.textContent = 'Enter your email.'; return; }
+  btn.disabled = true; btn.textContent = 'Sending…';
+  try{
+    await sbFetch('/auth/v1/recover?redirect_to=' + encodeURIComponent(location.origin + '/'), { method:'POST', body: JSON.stringify({ email }) });
+    ok.textContent = 'If that email has an account, a reset link is on its way. Check your inbox and spam folder.';
+    ok.style.display = 'block';
+  }catch(ex){ err.textContent = ex.message || 'Could not send the email. Try again in a minute.'; }
+  finally{ btn.disabled = false; btn.textContent = 'Send reset link'; }
+});
+document.getElementById('reset-submit').addEventListener('click', async e => {
+  e.preventDefault();
+  const a = document.getElementById('reset-pw').value, b = document.getElementById('reset-pw2').value;
+  const err = document.getElementById('reset-error'), btn = e.target;
+  err.textContent = '';
+  if(a.length < 6){ err.textContent = 'Password must be at least 6 characters.'; return; }
+  if(a !== b){ err.textContent = 'The two passwords do not match.'; return; }
+  btn.disabled = true; btn.textContent = 'Saving…';
+  try{
+    await sbFetch('/auth/v1/user', { method:'PUT', headers:{ 'Authorization':'Bearer ' + recoveryToken }, body: JSON.stringify({ password: a }) });
+    recoveryToken = null; showAuthForm('login-form');
+    document.getElementById('login-error').textContent = '';
+    showToast('Password changed. Log in with your new password.');
+  }catch(ex){ err.textContent = /expired|invalid/i.test(ex.message||'') ? 'This link has expired. Request a new one.' : (ex.message || 'Could not save the password.'); }
+  finally{ btn.disabled = false; btn.textContent = 'Save new password'; }
+});
+(function(){
+  const h = new URLSearchParams(location.hash.replace(/^#/, ''));
+  if(h.get('type') === 'recovery' && h.get('access_token')){
+    recoveryToken = h.get('access_token');
+    history.replaceState(null, '', location.pathname);
+    showAuthForm('reset-form');
+  }else if(h.get('error_description')){
+    history.replaceState(null, '', location.pathname);
+    document.getElementById('login-error').textContent = 'That reset link has expired. Use "Forgot your password?" to get a new one.';
+  }
+})();
+
 tryRestoreSession();
 
 /* ===========================================================
