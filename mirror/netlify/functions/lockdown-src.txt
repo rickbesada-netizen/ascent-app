@@ -36,4 +36,24 @@
     const sh = document.createElement('style'); sh.textContent = 'a[data-ah]{cursor:pointer}'; document.head.appendChild(sh);
   }
   document.querySelectorAll('a[target="_blank"]').forEach(a => { a.removeAttribute('target'); });
+
+  /* hide logos / names the page owner listed (follows the element wherever the page puts it) */
+  (function(){
+    const terms = (window.__hide || []).map(t => String(t).toLowerCase()).filter(Boolean);
+    if(!terms.length) return;
+    const has = v => { v = String(v || '').toLowerCase(); return terms.some(t => v.indexOf(t) !== -1); };
+    const run = () => { try{
+      document.querySelectorAll('img,svg,a,span,div,h1,h2,h3,p,b,strong,header *,[class*=logo],[id*=logo],[class*=brand],[id*=brand]').forEach(el => {
+        if(el.__h) return;
+        let hit = false;
+        if(el.tagName === 'IMG') hit = has(el.alt) || has(el.currentSrc || el.src) || has(el.title);
+        else if(has(el.getAttribute('aria-label')) || has(el.getAttribute('title'))) hit = true;
+        else if(el.children.length === 0 || (el.textContent || '').trim().length < 80) hit = has(el.textContent) && (el.textContent || '').trim().length < 80;
+        if(!hit && el.tagName !== 'IMG' && /logo|brand/i.test((el.className && el.className.toString ? el.className.toString() : '') + ' ' + (el.id || ''))) hit = has(el.innerHTML);
+        if(hit){ el.__h = 1; el.style.setProperty('visibility', 'hidden', 'important'); }
+      });
+    }catch(_){} };
+    new MutationObserver(run).observe(document.documentElement, {childList:true, subtree:true, characterData:true});
+    run(); setTimeout(run, 400); setTimeout(run, 1500);
+  })();
 })();

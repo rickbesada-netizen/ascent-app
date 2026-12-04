@@ -115,6 +115,11 @@
           <label class="ck"><input type="checkbox" id="pgkb"> Keyboard only</label>
           <label class="ck"><input type="checkbox" id="pgz"> Zoom buttons</label>
         </div>
+        <div style="margin-top:12px">
+          <label>Hide a logo or name (works with the mirror). Type the words, separated by commas</label>
+          <input class="ti" id="pghide" placeholder="e.g. Self-Development School, My Logo">
+          <p class="sub" style="margin:4px 0 0">Any logo, image or text on your page that contains these words is hidden, wherever it moves. Press Save settings.</p>
+        </div>
         <div style="margin-top:12px;padding:12px;border:1px solid #A7F3D0;background:#F0FDF9;border-radius:10px">
           <label class="ck"><input type="checkbox" id="pgmirror"> <b>Use the mirror site (best if search or tabs don't work, nothing to change on your website)</b></label>
           <p class="sub" style="margin:6px 0 0">Your website is shown from <code>ascent-mirror-sds.netlify.app</code> with the protection added. It uses the address in the box above, and only one website can use the mirror at a time (the last one you saved with this ticked).</p>
@@ -275,7 +280,7 @@ $('drop').addEventListener('drop', e => takeFiles([...e.dataTransfer.files]));
 
 /* ---------- Embed pages ---------- */
 let pg = null, pgItems = [];
-const pgDef = () => ({ direct:false, mirror:false, t:0, b:0, m:[], lock:false, block:false, kb:false, z:true });
+const pgDef = () => ({ direct:false, mirror:false, hide:[], t:0, b:0, m:[], lock:false, block:false, kb:false, z:true });
 function renderPages(list){
   pgItems = list;
   $('pglist').innerHTML = list.length ? list.map(v => `<div class="row"><div class="t"><b>${esc(v.title)}<span class="tag">Page</span></b><span>Ascent address: <code>${esc(v.url)}</code></span></div><button class="btn ghost" data-pe="${esc(v.id)}">Edit</button><button class="btn red" data-pd="${esc(v.id)}">Delete</button></div>`).join('') : '';
@@ -283,7 +288,7 @@ function renderPages(list){
   $('pglist').querySelectorAll('[data-pd]').forEach(b => b.onclick = async () => { if(!confirm('Delete this page? Rewards that use it will stop working. Your website is not touched.')) return; b.disabled = true; try{ await api('/api/delete', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ id: b.dataset.pd }) }); if(pg && pg.id === b.dataset.pd) pgReset(); await load(); }catch(e){ alert(e.message); b.disabled = false; } });
 }
 function pgReset(){ pg = null; $('pged').classList.add('hide'); $('pgfr').removeAttribute('src'); $('pgt').value = ''; $('pgu').value = ''; $('pgmsg').textContent = ''; }
-function pgSync(){ const c = pg.cfg; $('pgtr').value = $('pgtn').value = c.t; $('pgbr').value = $('pgbn').value = c.b; $('pglock').checked = c.lock; $('pgblock').checked = c.block; $('pgkb').checked = c.kb; $('pgdirect').checked = !!c.direct; $('pgmirror').checked = !!c.mirror; $('pgz').checked = c.z !== false; }
+function pgSync(){ const c = pg.cfg; $('pgtr').value = $('pgtn').value = c.t; $('pgbr').value = $('pgbn').value = c.b; $('pglock').checked = c.lock; $('pgblock').checked = c.block; $('pgkb').checked = c.kb; $('pgdirect').checked = !!c.direct; $('pgmirror').checked = !!c.mirror; $('pghide').value = (c.hide || []).join(', '); $('pgz').checked = c.z !== false; }
 function pgPush(){ try{ $('pgfr').contentWindow.postMessage({ t:'aa-cfg', cfg: pg.cfg }, location.origin); }catch(e){} }
 async function pgOpen(v){
   pg = { id: v.id, cfg: { ...pgDef(), ...(v.cfg || {}), m: (v.cfg && v.cfg.m || []).map(x => ({ ...x })) } };
@@ -311,6 +316,7 @@ window.addEventListener('message', e => { if(e.origin !== location.origin || !e.
 const pgNum = (v, mx) => Math.max(0, Math.min(mx, parseInt(v, 10) || 0));
 [['pgtr','t',1500],['pgtn','t',1500],['pgbr','b',400],['pgbn','b',400]].forEach(([id,k,mx]) => $(id).addEventListener('input', e => { if(!pg) return; pg.cfg[k] = pgNum(e.target.value, mx); pgSync(); pgPush(); }));
 [['pglock','lock'],['pgblock','block'],['pgkb','kb'],['pgz','z']].forEach(([id,k]) => $(id).addEventListener('change', e => { if(!pg) return; pg.cfg[k] = e.target.checked; pgPush(); }));
+$('pghide').addEventListener('input', e => { if(!pg) return; pg.cfg.hide = e.target.value.split(',').map(x => x.trim()).filter(Boolean).slice(0, 10); });
 $('pgdirect').addEventListener('change', e => { if(!pg) return; pg.cfg.direct = e.target.checked; if(e.target.checked) pg.cfg.mirror = false; pgSave(true); });
 $('pgmirror').addEventListener('change', e => { if(!pg) return; pg.cfg.mirror = e.target.checked; if(e.target.checked) pg.cfg.direct = false; pgSave(true); });
 $('pgbox1').onclick = () => { if(!pg) return; pg.cfg.m.push({ x:5, y:5, w:30, h:10, s:0 }); pgPush(); };

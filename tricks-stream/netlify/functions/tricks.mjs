@@ -159,7 +159,7 @@ async function api(req, path) {
     else id = crypto.randomUUID();
     const meta = { id, kind: "page", title: String(b.title || host).slice(0, 200), url: u, cfg: cleanCfg(b.cfg), source: "Page", created: old ? old.created : new Date().toISOString() };
     await st.setJSON(`meta/${id}`, meta);
-    if (meta.cfg.mirror) { const mu = new URL(u); mu.hash = ""; const rec = { upstream: mu.pathname === "/" && !mu.search ? mu.origin : mu.href }; await cfgStore().setJSON("mirror", rec); await cfgStore().setJSON("mirror:" + id, rec); }
+    if (meta.cfg.mirror) { const mu = new URL(u); mu.hash = ""; const rec = { upstream: mu.pathname === "/" && !mu.search ? mu.origin : mu.href, hide: meta.cfg.hide || [] }; await cfgStore().setJSON("mirror", rec); await cfgStore().setJSON("mirror:" + id, rec); }
     return json(req, { ...meta, target: u, url: `${url.origin}/embed/${id}` });
   }
   if (path === "/api/page/preview" && req.method === "GET") {
@@ -192,7 +192,7 @@ const hmac = (t) => crypto.createHmac("sha256", process.env.REWARD_SECRET || "")
 function safeEq(a, b) { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); }
 function cleanCfg(c) {
   c = c || {}; const n = (v, mx) => Math.max(0, Math.min(mx, Math.round(+v) || 0)), p = (v) => Math.max(0, Math.min(100, Math.round((+v || 0) * 10) / 10));
-  return { t: n(c.t, 1500), b: n(c.b, 400), m: (Array.isArray(c.m) ? c.m : []).slice(0, 40).map(x => ({ x: p(x.x), y: p(x.y), w: p(x.w), h: p(x.h), s: x.s ? 1 : 0 })), lock: !!c.lock, block: !!c.block, kb: !!c.kb, z: c.z !== false && c.z !== 0, direct: !!c.direct, mirror: !!c.mirror };
+  return { t: n(c.t, 1500), b: n(c.b, 400), m: (Array.isArray(c.m) ? c.m : []).slice(0, 40).map(x => ({ x: p(x.x), y: p(x.y), w: p(x.w), h: p(x.h), s: x.s ? 1 : 0 })), lock: !!c.lock, block: !!c.block, kb: !!c.kb, z: c.z !== false && c.z !== 0, direct: !!c.direct, mirror: !!c.mirror, hide: (Array.isArray(c.hide) ? c.hide : []).map(x => String(x).trim().slice(0, 60)).filter(Boolean).slice(0, 10) };
 }
 
 /* /embed/{id}: the protected page Ascent shows. Needs an Ascent-made link (same scheme as videos) or a director preview link. */
@@ -334,7 +334,7 @@ export default async (req) => {
   if (url.pathname.startsWith("/api/")) return api(req, url.pathname);
   if (url.pathname.startsWith("/videos/")) return play(req, url);
   if (url.pathname === "/relay") return relay(req, url);
-  if (url.pathname === "/mirror-config") { const pid = (url.searchParams.get("id") || "").toLowerCase(); let c = UUID.test(pid) ? await cfgStore().get("mirror:" + pid, { type: "json" }) : null; if (!c) c = await cfgStore().get("mirror", { type: "json" }); return new Response(JSON.stringify({ upstream: c && c.upstream || "" }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } }); }
+  if (url.pathname === "/mirror-config") { const pid = (url.searchParams.get("id") || "").toLowerCase(); let c = UUID.test(pid) ? await cfgStore().get("mirror:" + pid, { type: "json" }) : null; if (!c) c = await cfgStore().get("mirror", { type: "json" }); return new Response(JSON.stringify({ upstream: c && c.upstream || "", hide: c && Array.isArray(c.hide) ? c.hide : [] }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } }); }
   if (url.pathname.startsWith("/embed/")) return embed(req, url);
   return new Response("Not found", { status: 404 });
 };
