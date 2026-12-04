@@ -1,0 +1,46 @@
+name: iPhone IPA download
+
+# Builds an UNSIGNED .ipa and publishes it on the Releases page.
+# Sign and install it with Sideloadly or AltStore using your own Apple ID.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npm run cap:ios
+      - name: Build for iPhone (unsigned)
+        working-directory: native/ios
+        run: |
+          xcodebuild -project App/App.xcodeproj -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Package .ipa
+        working-directory: native/ios
+        run: |
+          APP=$(find build/Build/Products -name "*.app" -maxdepth 3 | head -1)
+          echo "App: $APP"
+          rm -rf Payload && mkdir Payload && cp -R "$APP" Payload/
+          zip -qry ../../Self-Development-School.ipa Payload
+          ls -la ../../Self-Development-School.ipa
+      - name: Publish download
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete ipa-latest --yes --cleanup-tag || true
+          gh release create ipa-latest Self-Development-School.ipa \
+            --title "Self-Development School (iPhone IPA, unsigned)" \
+            --notes "Unsigned. Install with Sideloadly or AltStore using your Apple ID." \
+            --latest=false
