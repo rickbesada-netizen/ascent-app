@@ -42,18 +42,34 @@
     const terms = (window.__hide || []).map(t => String(t).toLowerCase()).filter(Boolean);
     if(!terms.length) return;
     const has = v => { v = String(v || '').toLowerCase(); return terms.some(t => v.indexOf(t) !== -1); };
-    const run = () => { try{
-      document.querySelectorAll('img,svg,a,span,div,h1,h2,h3,p,b,strong,header *,[class*=logo],[id*=logo],[class*=brand],[id*=brand]').forEach(el => {
-        if(el.__h) return;
-        let hit = false;
-        if(el.tagName === 'IMG') hit = has(el.alt) || has(el.currentSrc || el.src) || has(el.title);
-        else if(has(el.getAttribute('aria-label')) || has(el.getAttribute('title'))) hit = true;
-        else if(el.children.length === 0 || (el.textContent || '').trim().length < 80) hit = has(el.textContent) && (el.textContent || '').trim().length < 80;
-        if(!hit && el.tagName !== 'IMG' && /logo|brand/i.test((el.className && el.className.toString ? el.className.toString() : '') + ' ' + (el.id || ''))) hit = has(el.innerHTML);
-        if(hit){ el.__h = 1; el.style.setProperty('visibility', 'hidden', 'important'); }
-      });
+    const seen = new WeakSet();
+    const check = (el, win) => {
+      if(el.__h || el.nodeType !== 1) return;
+      const tag = el.tagName;
+      if(tag === 'SCRIPT' || tag === 'STYLE' || tag === 'HTML' || tag === 'BODY' || tag === 'HEAD') return;
+      const txt = (el.textContent || '').trim();
+      let hit = false;
+      if(tag === 'IMG') hit = has(el.alt) || has(el.currentSrc || el.src) || has(el.title);
+      else if(tag === 'IMAGE' || tag === 'USE') hit = has(el.getAttribute('href') || el.getAttribute('xlink:href'));
+      if(!hit && (has(el.getAttribute('aria-label')) || has(el.getAttribute('title')) || has(el.getAttribute('alt')))) hit = true;
+      if(!hit && txt.length > 0 && txt.length < 80 && has(txt)) hit = true;
+      if(!hit){ try{ const bg = win.getComputedStyle(el).backgroundImage; if(bg && bg !== 'none' && has(bg)) hit = true; }catch(_){} }
+      if(hit){ el.__h = 1; el.style.setProperty('visibility', 'hidden', 'important'); }
+    };
+    const scan = (root, win) => { try{
+      if(!root || seen.has(root) && false) return;
+      const list = root.querySelectorAll ? root.querySelectorAll('*') : [];
+      for(let i = 0; i < list.length; i++){
+        const el = list[i];
+        check(el, win);
+        if(el.shadowRoot){ hook(el.shadowRoot, win); scan(el.shadowRoot, win); }
+        if(el.tagName === 'IFRAME'){ try{ const d = el.contentDocument; if(d && d.documentElement){ hook(d.documentElement, el.contentWindow); scan(d, el.contentWindow); } }catch(_){} }
+      }
     }catch(_){} };
-    new MutationObserver(run).observe(document.documentElement, {childList:true, subtree:true, characterData:true});
-    run(); setTimeout(run, 400); setTimeout(run, 1500);
+    const hooked = new WeakSet();
+    function hook(node, win){ if(hooked.has(node)) return; hooked.add(node); try{ new MutationObserver(() => scan(node, win)).observe(node, {childList:true, subtree:true, characterData:true, attributes:true, attributeFilter:['src','alt','title','class','style']}); }catch(_){} }
+    hook(document.documentElement, window);
+    const run = () => scan(document, window);
+    run(); setInterval(run, 700);
   })();
 })();
