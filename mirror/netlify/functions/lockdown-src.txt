@@ -16,8 +16,12 @@
   document.addEventListener('click', e => {
     const a = e.target.closest && e.target.closest('a');
     if(!a) return;
-    if(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || a.target === '_blank') return stop(e);
+    if(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return stop(e);
+    if(a.target && a.target !== '_self') a.removeAttribute('target');   // plain left-click on a new-tab link: open in this frame instead
   }, true);
+  const _open = window.open;                                 // sites that call window.open on a click (popups / "take me there"): load it here
+  window.open = function(u){ try{ if(u){ location.href = u; } }catch(_){} return null; };
+  document.addEventListener('submit', e => { const f = e.target; if(f && f.target && f.target !== '_self') f.removeAttribute('target'); }, true);
   if(noKeys) document.addEventListener('keydown', e => {
     const k = (e.key || '').toLowerCase();
     if(e.key === 'F12' || ((e.ctrlKey || e.metaKey) && ['s','u','p'].includes(k)) || ((e.ctrlKey || e.metaKey) && e.shiftKey && ['i','j','c'].includes(k))) return stop(e);
