@@ -1,0 +1,39 @@
+name: Android APK download
+
+# Builds an APK you can install on any Android phone without the Play Store
+# and publishes it as a download on the repository's Releases page.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm install --no-audit --no-fund
+      - run: npm run cap:android
+      - name: Build APK
+        run: ./gradlew assembleDebug
+        working-directory: native/android
+      - name: Name the file
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk ../Self-Development-School.apk
+      - name: Publish download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: .
+        run: |
+          gh release delete apk-latest --yes --cleanup-tag || true
+          gh release create apk-latest Self-Development-School.apk \
+            --title "Self-Development School (Android APK)" \
+            --notes "Download Self-Development-School.apk on your Android phone and open it to install." \
+            --latest=false
