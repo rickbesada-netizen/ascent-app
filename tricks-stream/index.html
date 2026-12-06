@@ -118,7 +118,7 @@
           <label class="ck"><input type="checkbox" id="pgz"> Zoom buttons</label>
         </div>
         <div style="margin-top:12px">
-          <label>Our own search bar for students (optional): the website's search address with {q} where the word goes</label>
+          <label>Search bar for students (optional). Put the website's search ADDRESS here, with {q} where the word goes. Students type their words in the bar that appears at the top of the page, not in this box.</label>
           <input class="ti" id="pgsq" placeholder="https://yourwebsite.com/#search/{q}">
           <p class="sub" style="margin:4px 0 0">Shows a search bar at the top. What the student types is put in place of {q} and opened on your website. Works with the mirror site or "runs directly". Then raise "Hide top" to hide the website's own menu. Press Save &amp; preview.</p>
         </div>
@@ -309,6 +309,7 @@ async function pgSave(preview){
   if(!/^https:\/\//i.test(url)){ $('pgmsg').className = 'msg'; $('pgmsg').textContent = 'Enter the address starting with https://'; return null; }
   const cfgNow = pg ? pg.cfg : pgDef();
   if(!cfgNow.sq){ const m = /(#search\/|[?&](?:q|query|search|s|keyword)=)([^&#]*)/i.exec(url); if(m){ cfgNow.sq = url.replace(m[0], m[1] + '{q}'); $('pgsq').value = cfgNow.sq; } }
+  if(cfgNow.sq && !(/^https:\/\/\S+$/i.test(cfgNow.sq) && cfgNow.sq.includes('{q}'))){ $('pgmsg').className = 'msg'; $('pgmsg').textContent = 'The search box needs the website\'s search ADDRESS with {q} in it, for example https://yourwebsite.com/#search/{q}. Students type their words in the search bar at the top of the page, not here.'; $('pgsq').focus(); return null; }
   $('pgmsg').className = 'msg'; $('pgmsg').textContent = 'Saving…';
   try{
     const v = await api('/api/page', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ id: pg && pg.id, title: title || new URL(url).hostname, url, cfg: cfgNow }) });
