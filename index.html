@@ -3960,7 +3960,7 @@ async function rvPlay(it, opts){
     if(r.kind === 'site' && r.play_as === 'page' && !isTricksPage(url)){ try{ url = await rvRelay(url); }catch(e){ /* not on the My websites list: shown directly */ } }
     stage.innerHTML = '';
     let el;
-    if(r.play_as === 'page'){ el = document.createElement('iframe'); el.src = url; el.allowFullscreen = true; el.setAttribute('allow', 'autoplay; fullscreen; encrypted-media'); el.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-presentation'); el.referrerPolicy = 'strict-origin-when-cross-origin'; }
+    if(r.play_as === 'page'){ el = document.createElement('iframe'); el.src = url; el.allowFullscreen = true; el.setAttribute('allow', 'autoplay; fullscreen; encrypted-media'); if(!isTricksPage(url)) el.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-presentation'); el.referrerPolicy = 'strict-origin-when-cross-origin'; }
     else { el = document.createElement('video'); el.controls = true; el.playsInline = true; el.preload = 'metadata'; el.setAttribute('controlsList', 'nodownload noremoteplayback'); el.disablePictureInPicture = true; el.addEventListener('contextmenu', e => e.preventDefault()); el.src = url;
       el.addEventListener('error', async () => {
         let why = 'The video could not be played.';

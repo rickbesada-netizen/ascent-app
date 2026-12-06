@@ -193,7 +193,7 @@ const hmac = (t) => crypto.createHmac("sha256", process.env.REWARD_SECRET || "")
 function safeEq(a, b) { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); }
 function cleanCfg(c) {
   c = c || {}; const n = (v, mx) => Math.max(0, Math.min(mx, Math.round(+v) || 0)), p = (v) => Math.max(0, Math.min(100, Math.round((+v || 0) * 10) / 10));
-  return { t: n(c.t, 1500), b: n(c.b, 400), l: n(c.l, 1500), r: n(c.r, 1500), m: (Array.isArray(c.m) ? c.m : []).slice(0, 40).map(x => ({ x: p(x.x), y: p(x.y), w: p(x.w), h: p(x.h), s: x.s ? 1 : 0 })), lock: !!c.lock, block: !!c.block, kb: !!c.kb, z: c.z !== false && c.z !== 0, direct: !!c.direct, mirror: !!c.mirror, sq: (typeof c.sq === 'string' && /^https:\/\/[^\s"'<>]+$/i.test(c.sq.trim()) && c.sq.includes('{q}') && c.sq.length <= 500) ? c.sq.trim() : '', hide: (Array.isArray(c.hide) ? c.hide : []).map(x => String(x).trim().slice(0, 60)).filter(Boolean).slice(0, 10) };
+  return { t: n(c.t, 1500), b: n(c.b, 400), l: n(c.l, 1500), r: n(c.r, 1500), m: (Array.isArray(c.m) ? c.m : []).slice(0, 40).map(x => ({ x: p(x.x), y: p(x.y), w: p(x.w), h: p(x.h), s: x.s ? 1 : 0 })), lock: !!c.lock, block: !!c.block, kb: !!c.kb, z: c.z !== false && c.z !== 0, direct: !!c.direct, mirror: !!c.mirror, nosb: !!c.nosb, sq: (typeof c.sq === 'string' && /^https:\/\/[^\s"'<>]+$/i.test(c.sq.trim()) && c.sq.includes('{q}') && c.sq.length <= 500) ? c.sq.trim() : '', hide: (Array.isArray(c.hide) ? c.hide : []).map(x => String(x).trim().slice(0, 60)).filter(Boolean).slice(0, 10) };
 }
 
 /* /embed/{id}: the protected page Ascent shows. Needs an Ascent-made link (same scheme as videos) or a director preview link. */

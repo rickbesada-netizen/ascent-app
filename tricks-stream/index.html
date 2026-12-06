@@ -117,6 +117,10 @@
           <label class="ck"><input type="checkbox" id="pgkb"> Keyboard only</label>
           <label class="ck"><input type="checkbox" id="pgz"> Zoom buttons</label>
         </div>
+        <div style="margin-top:12px;padding:12px;border:1px solid #FDE68A;background:#FFFBEB;border-radius:10px">
+          <label class="ck"><input type="checkbox" id="pgnosb"> <b>Trust this page: turn the safety sandbox off</b></label>
+          <p class="sub" style="margin:6px 0 0">Only tick this for your own pages. Some video players refuse to play inside the sandbox ("Remove sandbox attributes on the iframe tag"). With it off, the page can open pop-ups and send students to other sites. Leave it off unless a video won't play.</p>
+        </div>
         <div style="margin-top:12px;padding:12px;border:1px solid #E5E7EB;border-radius:10px">
           <label class="ck"><input type="checkbox" id="pgsbon"> <b>Show a search bar for students</b></label>
           <p class="sub" style="margin:6px 0 0">Puts a search bar at the top of the page. Students type their words and press Enter, and the website shows its results. Then raise "Hide top" to hide the website's own menu. Press Save &amp; preview.</p>
@@ -290,7 +294,7 @@ $('drop').addEventListener('drop', e => takeFiles([...e.dataTransfer.files]));
 
 /* ---------- Embed pages ---------- */
 let pg = null, pgItems = [];
-const pgDef = () => ({ direct:false, mirror:false, hide:[], sq:'', t:0, b:0, l:0, r:0, m:[], lock:false, block:false, kb:false, z:true });
+const pgDef = () => ({ direct:false, mirror:false, hide:[], sq:'', nosb:false, t:0, b:0, l:0, r:0, m:[], lock:false, block:false, kb:false, z:true });
 function renderPages(list){
   pgItems = list;
   $('pglist').innerHTML = list.length ? list.map(v => `<div class="row"><div class="t"><b>${esc(v.title)}<span class="tag">Page</span></b><span>Ascent address: <code>${esc(v.url)}</code></span></div><button class="btn ghost" data-pe="${esc(v.id)}">Edit</button><button class="btn red" data-pd="${esc(v.id)}">Delete</button></div>`).join('') : '';
@@ -298,7 +302,7 @@ function renderPages(list){
   $('pglist').querySelectorAll('[data-pd]').forEach(b => b.onclick = async () => { if(!confirm('Delete this page? Rewards that use it will stop working. Your website is not touched.')) return; b.disabled = true; try{ await api('/api/delete', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ id: b.dataset.pd }) }); if(pg && pg.id === b.dataset.pd) pgReset(); await load(); }catch(e){ alert(e.message); b.disabled = false; } });
 }
 function pgReset(){ pg = null; $('pged').classList.add('hide'); $('pgfr').removeAttribute('src'); $('pgt').value = ''; $('pgu').value = ''; $('pgmsg').textContent = ''; }
-function pgSync(){ const c = pg.cfg; $('pgtr').value = $('pgtn').value = c.t; $('pgbr').value = $('pgbn').value = c.b; $('pglr').value = $('pgln').value = c.l || 0; $('pgrr').value = $('pgrn').value = c.r || 0; $('pglock').checked = c.lock; $('pgblock').checked = c.block; $('pgkb').checked = c.kb; $('pgdirect').checked = !!c.direct; $('pgmirror').checked = !!c.mirror; $('pghide').value = (c.hide || []).join(', '); $('pgsq').value = c.sq || ''; $('pgsbon').checked = !!c.sq; $('pgz').checked = c.z !== false; }
+function pgSync(){ const c = pg.cfg; $('pgtr').value = $('pgtn').value = c.t; $('pgbr').value = $('pgbn').value = c.b; $('pglr').value = $('pgln').value = c.l || 0; $('pgrr').value = $('pgrn').value = c.r || 0; $('pglock').checked = c.lock; $('pgblock').checked = c.block; $('pgkb').checked = c.kb; $('pgdirect').checked = !!c.direct; $('pgmirror').checked = !!c.mirror; $('pghide').value = (c.hide || []).join(', '); $('pgsq').value = c.sq || ''; $('pgsbon').checked = !!c.sq; $('pgnosb').checked = !!c.nosb; $('pgz').checked = c.z !== false; }
 function pgPush(){ try{ $('pgfr').contentWindow.postMessage({ t:'aa-cfg', cfg: pg.cfg }, location.origin); }catch(e){} }
 async function pgOpen(v){
   pg = { id: v.id, cfg: { ...pgDef(), ...(v.cfg || {}), m: (v.cfg && v.cfg.m || []).map(x => ({ ...x })) } };
@@ -329,7 +333,7 @@ $('pgfr').addEventListener('load', pgPush);
 window.addEventListener('message', e => { if(e.origin !== location.origin || !e.data || e.data.t !== 'aa-cfg' || !pg || e.source !== $('pgfr').contentWindow) return; pg.cfg = e.data.cfg; pgSync(); });
 const pgNum = (v, mx) => Math.max(0, Math.min(mx, parseInt(v, 10) || 0));
 [['pgtr','t',1500],['pgtn','t',1500],['pgbr','b',400],['pgbn','b',400],['pglr','l',1500],['pgln','l',1500],['pgrr','r',1500],['pgrn','r',1500]].forEach(([id,k,mx]) => $(id).addEventListener('input', e => { if(!pg) return; pg.cfg[k] = pgNum(e.target.value, mx); pgSync(); pgPush(); }));
-[['pglock','lock'],['pgblock','block'],['pgkb','kb'],['pgz','z']].forEach(([id,k]) => $(id).addEventListener('change', e => { if(!pg) return; pg.cfg[k] = e.target.checked; pgPush(); }));
+[['pgnosb','nosb'],['pglock','lock'],['pgblock','block'],['pgkb','kb'],['pgz','z']].forEach(([id,k]) => $(id).addEventListener('change', e => { if(!pg) return; pg.cfg[k] = e.target.checked; pgPush(); }));
 $('pgsq').addEventListener('input', e => { if(!pg) return; pg.cfg.sq = e.target.value.trim(); $('pgsbon').checked = !!pg.cfg.sq; });
 $('pgsbon').addEventListener('change', e => { if(!pg) return; if(!e.target.checked){ pg.cfg.sq = ''; $('pgsq').value = ''; return; } if(!pg.cfg.sq){ pg.cfg.sq = pgGuessSq($('pgu').value.trim()); $('pgsq').value = pg.cfg.sq; } });
 $('pghide').addEventListener('input', e => { if(!pg) return; pg.cfg.hide = e.target.value.split(',').map(x => x.trim()).filter(Boolean).slice(0, 10); });

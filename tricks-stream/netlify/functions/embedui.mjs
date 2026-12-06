@@ -30,7 +30,7 @@ var zin=document.createElement('div');zin.id='zin';
 var f=document.createElement('iframe');
 if(c.mirror){var wake=function(){f.src=D.src;};try{var ping=new URL(D.src).origin+'/__lockdown.js';var tm=setTimeout(wake,4000);fetch(ping,{mode:'no-cors',cache:'no-store'}).catch(function(){}).then(function(){clearTimeout(tm);wake();});}catch(x){wake();}}else f.src=D.src;f.allowFullscreen=true;
 f.setAttribute('allow','autoplay; fullscreen; encrypted-media');
-f.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-presentation');
+if(!c.nosb)f.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-presentation');
 f.referrerPolicy='no-referrer';
 zin.appendChild(f);st.appendChild(zin);
 if(c.sqsrc){var sb=document.createElement('form');sb.id='sbar';var si=document.createElement('input');si.type='search';si.placeholder='Search...';si.autocomplete='off';var sg=document.createElement('button');sg.type='submit';sg.textContent='Search';sb.appendChild(si);sb.appendChild(sg);document.body.appendChild(sb);
