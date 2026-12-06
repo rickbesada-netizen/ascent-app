@@ -206,7 +206,7 @@ async function embed(req, url) {
   const meta = await store().get(`meta/${id}`, { type: "json" });
   if (!meta || meta.kind !== "page") return locked(404);
   const rexp = Math.min(exp, Math.floor(Date.now() / 1000) + 4 * 3600);
-  const mirrorUrl = (() => { try { const t = new URL(meta.url); return MIRROR + t.pathname + (t.search ? t.search + "&" : "?") + "__p=" + meta.id; } catch { return meta.url; } })();
+  const mirrorUrl = (() => { try { const t = new URL(meta.url); return MIRROR + t.pathname + (t.search ? t.search + "&" : "?") + "__p=" + meta.id + t.hash; } catch { return meta.url; } })();
   const src = meta.cfg && meta.cfg.mirror ? mirrorUrl : meta.cfg && meta.cfg.direct ? meta.url : `${url.origin}/relay?pid=${id}&exp=${rexp}&sig=${hmac(`relayp|${id}|${rexp}`)}`;
   return new Response(embedPage({ ...(meta.cfg || {}), mode: meta.cfg && meta.cfg.mirror ? "mirror" : meta.cfg && meta.cfg.direct ? "direct" : "relay" }, src, preview && url.searchParams.get("edit") === "1", meta.title), { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": `frame-ancestors 'self' ${ASCENT}`, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" } });
 }
