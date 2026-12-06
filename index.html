@@ -53,6 +53,14 @@
   .auth-error{color:var(--accent-rust);font-size:12.5px;margin-top:10px;min-height:14px;}
   .auth-success{color:var(--accent-sage);font-size:12.5px;margin-top:10px;line-height:1.5;}
   .auth-note{color:var(--text-faint);font-size:11px;margin-top:18px;line-height:1.5;text-align:center;}
+  .get-app{margin-top:16px;padding-top:14px;border-top:1px solid var(--border,rgba(128,128,128,.25));text-align:center;font-size:12px;line-height:1.5;}
+  .get-app .ga-title{font-weight:600;margin-bottom:8px;}
+  .get-app .ga-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;}
+  .get-app a.ga-btn{display:inline-block;padding:8px 14px;border-radius:8px;border:1px solid var(--border,rgba(128,128,128,.4));text-decoration:none;color:inherit;font-weight:600;}
+  .get-app .ga-help{display:none;margin-top:10px;text-align:left;font-size:12px;}
+  .get-app .ga-help.open{display:block;}
+  .get-app .ga-small{margin-top:8px;color:var(--text-faint);font-size:11px;}
+  .get-app .ga-small a{color:inherit;}
 
   #app{display:none;}
   #app.show{display:flex;min-height:100vh;}
@@ -752,6 +760,21 @@
     </form>
 
     <div class="auth-note">After signing up, check your inbox to confirm your email, then log in.</div>
+
+    <div class="get-app" id="get-app">
+      <div class="ga-title">Get the app</div>
+      <div class="ga-btns">
+        <a class="ga-btn" id="ga-android" href="https://github.com/rickbesada-netizen/ascent-app/releases/download/apk-latest/Self-Development-School.apk">Android (.apk)</a>
+        <a class="ga-btn" id="ga-iphone" href="#" role="button" aria-expanded="false">iPhone</a>
+      </div>
+      <div class="ga-help" id="ga-help">
+        <b>Install on iPhone:</b> open this page in <b>Safari</b>, tap the <b>Share</b> button, then <b>Add to Home Screen</b>.
+        It then opens like a normal app.
+        <div class="ga-small">Advanced: an unsigned <a href="https://github.com/rickbesada-netizen/ascent-app/releases/download/ipa-latest/Self-Development-School.ipa">.ipa file</a>
+          is also available. Apple only lets it install through tools like Sideloadly or AltStore.</div>
+      </div>
+      <div class="ga-small" id="ga-android-note">Android: after downloading, open the file and allow installs from your browser if asked.</div>
+    </div>
   </div>
 </div>
 
@@ -1343,6 +1366,24 @@ let activeCourseName = 'Self-Development School';
 function todayStr(){ return new Date().toISOString().slice(0,10); }
 
 document.getElementById('tab-login').onclick = () => switchAuthTab('login');
+(function(){
+  var box = document.getElementById('get-app');
+  if (!box) return;
+  var inApp = (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) ||
+    window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (inApp) { box.style.display = 'none'; return; }
+  var ua = navigator.userAgent || '';
+  var ios = /iPhone|iPad|iPod/i.test(ua), android = /Android/i.test(ua);
+  if (ios) { document.getElementById('ga-android').style.display = 'none'; document.getElementById('ga-android-note').style.display = 'none'; }
+  if (android) { document.getElementById('ga-iphone').style.display = 'none'; }
+  document.getElementById('ga-iphone').addEventListener('click', function(e){
+    e.preventDefault();
+    var h = document.getElementById('ga-help');
+    var open = h.classList.toggle('open');
+    this.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  if (ios) document.getElementById('ga-help').classList.add('open');
+})();
 document.getElementById('tab-signup').onclick = () => switchAuthTab('signup');
 document.querySelectorAll('input[name="signup-role"]').forEach(r => {
   r.addEventListener('change', () => {
