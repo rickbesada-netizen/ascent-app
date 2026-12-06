@@ -35,6 +35,9 @@ function layout(){
   var t=Math.max(0,+c.t||0),b=Math.max(0,+c.b||0);
   st.style.height=b?'calc(100% - '+b+'px)':'100%';
   f.style.marginTop=t?'-'+t+'px':'';f.style.height=t?'calc(100% + '+t+'px)':'';
+  var l=Math.max(0,+c.l||0),r=Math.max(0,+c.r||0);
+  st.style.width=r?'calc(100% - '+r+'px)':'100%';
+  f.style.marginLeft=l?'-'+l+'px':'';f.style.width=l?'calc(100% + '+l+'px)':'';
   f.setAttribute('scrolling',((t||b||c.lock)&&!c.kb)?'no':'yes');
 }
 function setZ(v){zs=Math.max(0.5,Math.min(3,Math.round(v*100)/100));if(c.lock&&!c.kb&&zs>1)zs=1;
