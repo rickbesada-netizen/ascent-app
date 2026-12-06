@@ -307,9 +307,11 @@ async function pgOpen(v){
 async function pgSave(preview){
   const title = $('pgt').value.trim(), url = $('pgu').value.trim().replace(/^http:\/\//i, 'https://');
   if(!/^https:\/\//i.test(url)){ $('pgmsg').className = 'msg'; $('pgmsg').textContent = 'Enter the address starting with https://'; return null; }
+  const cfgNow = pg ? pg.cfg : pgDef();
+  if(!cfgNow.sq){ const m = /(#search\/|[?&](?:q|query|search|s|keyword)=)([^&#]*)/i.exec(url); if(m){ cfgNow.sq = url.replace(m[0], m[1] + '{q}'); $('pgsq').value = cfgNow.sq; } }
   $('pgmsg').className = 'msg'; $('pgmsg').textContent = 'Saving…';
   try{
-    const v = await api('/api/page', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ id: pg && pg.id, title: title || new URL(url).hostname, url, cfg: pg ? pg.cfg : pgDef() }) });
+    const v = await api('/api/page', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ id: pg && pg.id, title: title || new URL(url).hostname, url, cfg: cfgNow }) });
     $('pgmsg').className = 'msg ok'; $('pgmsg').textContent = 'Saved.';
     await load(); if(preview || !pg) await pgOpen(v);
     return v;
