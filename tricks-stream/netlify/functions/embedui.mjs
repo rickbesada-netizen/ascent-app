@@ -6,6 +6,9 @@ export function embedPage(cfg, relaySrc, edit, title) {
 }
 const CSS = `html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:Inter,system-ui,sans-serif}
 #stage{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;background:#000}
+#sbar{position:absolute;left:0;top:0;right:0;height:46px;display:flex;gap:8px;padding:7px 10px;box-sizing:border-box;background:#111827;z-index:8}
+#sbar input{flex:1;min-width:0;border:0;border-radius:999px;padding:0 16px;font:500 15px Inter,system-ui,sans-serif;background:#1f2937;color:#fff;outline:none}
+#sbar button{border:0;border-radius:999px;padding:0 18px;font:600 14px Inter,system-ui,sans-serif;background:#6366f1;color:#fff;cursor:pointer}
 #zin{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0}
 iframe{width:100%;height:100%;border:0;display:block;background:#fff}
 .m{position:absolute;background:#000;z-index:5;box-sizing:border-box}
@@ -30,10 +33,12 @@ f.setAttribute('allow','autoplay; fullscreen; encrypted-media');
 f.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-presentation');
 f.referrerPolicy='no-referrer';
 zin.appendChild(f);st.appendChild(zin);
+if(c.sqsrc){var sb=document.createElement('form');sb.id='sbar';var si=document.createElement('input');si.type='search';si.placeholder='Search...';si.autocomplete='off';var sg=document.createElement('button');sg.type='submit';sg.textContent='Search';sb.appendChild(si);sb.appendChild(sg);document.body.appendChild(sb);
+  sb.addEventListener('submit',function(e){e.preventDefault();var q=si.value.trim();if(!q)return;var u=c.sqsrc.split('{q}').join(encodeURIComponent(q));f.src='about:blank';setTimeout(function(){f.src=u;},40);});}
 var zs=1,lab=null,bar=null,hint=null;
 function layout(){
   var t=Math.max(0,+c.t||0),b=Math.max(0,+c.b||0);
-  st.style.height=b?'calc(100% - '+b+'px)':'100%';
+  var sbh=c.sqsrc?46:0;st.style.top=sbh+'px';st.style.height=(b||sbh)?'calc(100% - '+(b+sbh)+'px)':'100%';
   f.style.marginTop=t?'-'+t+'px':'';f.style.height=t?'calc(100% + '+t+'px)':'';
   var l=Math.max(0,+c.l||0),r=Math.max(0,+c.r||0);
   st.style.width=r?'calc(100% - '+r+'px)':'100%';

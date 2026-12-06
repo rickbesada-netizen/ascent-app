@@ -158,6 +158,7 @@ async function api(req, path) {
     if (id) { old = await st.get(`meta/${id}`, { type: "json" }); if (!old || old.kind !== "page") return json(req, { error: "Page not found" }, 404); }
     else id = crypto.randomUUID();
     const meta = { id, kind: "page", title: String(b.title || host).slice(0, 200), url: u, cfg: cleanCfg(b.cfg), source: "Page", created: old ? old.created : new Date().toISOString() };
+    if (meta.cfg.sq) { try { if (new URL(meta.cfg.sq.split('{q}').join('x')).host !== new URL(u).host) meta.cfg.sq = ''; } catch { meta.cfg.sq = ''; } }
     await st.setJSON(`meta/${id}`, meta);
     if (meta.cfg.mirror) { const mu = new URL(u); mu.hash = ""; const rec = { upstream: mu.pathname === "/" && !mu.search ? mu.origin : mu.href, hide: meta.cfg.hide || [] }; await cfgStore().setJSON("mirror", rec); await cfgStore().setJSON("mirror:" + id, rec); }
     return json(req, { ...meta, target: u, url: `${url.origin}/embed/${id}` });
@@ -192,7 +193,7 @@ const hmac = (t) => crypto.createHmac("sha256", process.env.REWARD_SECRET || "")
 function safeEq(a, b) { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); }
 function cleanCfg(c) {
   c = c || {}; const n = (v, mx) => Math.max(0, Math.min(mx, Math.round(+v) || 0)), p = (v) => Math.max(0, Math.min(100, Math.round((+v || 0) * 10) / 10));
-  return { t: n(c.t, 1500), b: n(c.b, 400), l: n(c.l, 1500), r: n(c.r, 1500), m: (Array.isArray(c.m) ? c.m : []).slice(0, 40).map(x => ({ x: p(x.x), y: p(x.y), w: p(x.w), h: p(x.h), s: x.s ? 1 : 0 })), lock: !!c.lock, block: !!c.block, kb: !!c.kb, z: c.z !== false && c.z !== 0, direct: !!c.direct, mirror: !!c.mirror, hide: (Array.isArray(c.hide) ? c.hide : []).map(x => String(x).trim().slice(0, 60)).filter(Boolean).slice(0, 10) };
+  return { t: n(c.t, 1500), b: n(c.b, 400), l: n(c.l, 1500), r: n(c.r, 1500), m: (Array.isArray(c.m) ? c.m : []).slice(0, 40).map(x => ({ x: p(x.x), y: p(x.y), w: p(x.w), h: p(x.h), s: x.s ? 1 : 0 })), lock: !!c.lock, block: !!c.block, kb: !!c.kb, z: c.z !== false && c.z !== 0, direct: !!c.direct, mirror: !!c.mirror, sq: (typeof c.sq === 'string' && /^https:\/\/[^\s"'<>]+$/i.test(c.sq.trim()) && c.sq.includes('{q}') && c.sq.length <= 500) ? c.sq.trim() : '', hide: (Array.isArray(c.hide) ? c.hide : []).map(x => String(x).trim().slice(0, 60)).filter(Boolean).slice(0, 10) };
 }
 
 /* /embed/{id}: the protected page Ascent shows. Needs an Ascent-made link (same scheme as videos) or a director preview link. */
@@ -208,7 +209,9 @@ async function embed(req, url) {
   const rexp = Math.min(exp, Math.floor(Date.now() / 1000) + 4 * 3600);
   const mirrorUrl = (() => { try { const t = new URL(meta.url); return MIRROR + t.pathname + (t.search ? t.search + "&" : "?") + "__p=" + meta.id + t.hash; } catch { return meta.url; } })();
   const src = meta.cfg && meta.cfg.mirror ? mirrorUrl : meta.cfg && meta.cfg.direct ? meta.url : `${url.origin}/relay?pid=${id}&exp=${rexp}&sig=${hmac(`relayp|${id}|${rexp}`)}`;
-  return new Response(embedPage({ ...(meta.cfg || {}), mode: meta.cfg && meta.cfg.mirror ? "mirror" : meta.cfg && meta.cfg.direct ? "direct" : "relay" }, src, preview && url.searchParams.get("edit") === "1", meta.title), { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": `frame-ancestors 'self' ${ASCENT}`, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" } });
+  let sqsrc = "";
+  if (meta.cfg && meta.cfg.sq) { try { const t = new URL(meta.cfg.sq.split("{q}").join("QQQ")); const base = meta.cfg.mirror ? MIRROR + t.pathname + (t.search ? t.search + "&" : "?") + "__p=" + meta.id + t.hash : meta.cfg.direct ? t.href : ""; sqsrc = base.split("QQQ").join("{q}"); } catch {} }
+  return new Response(embedPage({ ...(meta.cfg || {}), sqsrc, mode: meta.cfg && meta.cfg.mirror ? "mirror" : meta.cfg && meta.cfg.direct ? "direct" : "relay" }, src, preview && url.searchParams.get("edit") === "1", meta.title), { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": `frame-ancestors 'self' ${ASCENT}`, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" } });
 }
 
 function validToken(url) {
