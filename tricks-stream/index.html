@@ -117,10 +117,13 @@
           <label class="ck"><input type="checkbox" id="pgkb"> Keyboard only</label>
           <label class="ck"><input type="checkbox" id="pgz"> Zoom buttons</label>
         </div>
-        <div style="margin-top:12px">
-          <label>Search bar for students (optional). Put the website's search ADDRESS here, with {q} where the word goes. Students type their words in the bar that appears at the top of the page, not in this box.</label>
-          <input class="ti" id="pgsq" placeholder="https://yourwebsite.com/#search/{q}">
-          <p class="sub" style="margin:4px 0 0">Shows a search bar at the top. What the student types is put in place of {q} and opened on your website. Works with the mirror site or "runs directly". Then raise "Hide top" to hide the website's own menu. Press Save &amp; preview.</p>
+        <div style="margin-top:12px;padding:12px;border:1px solid #E5E7EB;border-radius:10px">
+          <label class="ck"><input type="checkbox" id="pgsbon"> <b>Show a search bar for students</b></label>
+          <p class="sub" style="margin:6px 0 0">Puts a search bar at the top of the page. Students type their words and press Enter, and the website shows its results. Then raise "Hide top" to hide the website's own menu. Press Save &amp; preview.</p>
+          <details style="margin-top:8px"><summary class="sub" style="cursor:pointer">Advanced: the website's search address</summary>
+            <input class="ti" id="pgsq" placeholder="https://yourwebsite.com/#search/{q}" style="margin-top:6px">
+            <p class="sub" style="margin:4px 0 0">Filled in for you. Only change this if the search bar shows the wrong results. {q} is where the student's words go.</p>
+          </details>
         </div>
         <div style="margin-top:12px">
           <label>Hide a logo or name (works with the mirror). Type the words, separated by commas</label>
@@ -295,7 +298,7 @@ function renderPages(list){
   $('pglist').querySelectorAll('[data-pd]').forEach(b => b.onclick = async () => { if(!confirm('Delete this page? Rewards that use it will stop working. Your website is not touched.')) return; b.disabled = true; try{ await api('/api/delete', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ id: b.dataset.pd }) }); if(pg && pg.id === b.dataset.pd) pgReset(); await load(); }catch(e){ alert(e.message); b.disabled = false; } });
 }
 function pgReset(){ pg = null; $('pged').classList.add('hide'); $('pgfr').removeAttribute('src'); $('pgt').value = ''; $('pgu').value = ''; $('pgmsg').textContent = ''; }
-function pgSync(){ const c = pg.cfg; $('pgtr').value = $('pgtn').value = c.t; $('pgbr').value = $('pgbn').value = c.b; $('pglr').value = $('pgln').value = c.l || 0; $('pgrr').value = $('pgrn').value = c.r || 0; $('pglock').checked = c.lock; $('pgblock').checked = c.block; $('pgkb').checked = c.kb; $('pgdirect').checked = !!c.direct; $('pgmirror').checked = !!c.mirror; $('pghide').value = (c.hide || []).join(', '); $('pgsq').value = c.sq || ''; $('pgz').checked = c.z !== false; }
+function pgSync(){ const c = pg.cfg; $('pgtr').value = $('pgtn').value = c.t; $('pgbr').value = $('pgbn').value = c.b; $('pglr').value = $('pgln').value = c.l || 0; $('pgrr').value = $('pgrn').value = c.r || 0; $('pglock').checked = c.lock; $('pgblock').checked = c.block; $('pgkb').checked = c.kb; $('pgdirect').checked = !!c.direct; $('pgmirror').checked = !!c.mirror; $('pghide').value = (c.hide || []).join(', '); $('pgsq').value = c.sq || ''; $('pgsbon').checked = !!c.sq; $('pgz').checked = c.z !== false; }
 function pgPush(){ try{ $('pgfr').contentWindow.postMessage({ t:'aa-cfg', cfg: pg.cfg }, location.origin); }catch(e){} }
 async function pgOpen(v){
   pg = { id: v.id, cfg: { ...pgDef(), ...(v.cfg || {}), m: (v.cfg && v.cfg.m || []).map(x => ({ ...x })) } };
@@ -304,6 +307,7 @@ async function pgOpen(v){
   try{ const r = await api('/api/page/preview?id=' + encodeURIComponent(v.id)); $('pgfr').src = r.url + '&edit=1'; }catch(e){ $('pgmsg').textContent = e.message; }
   $('pgbox').scrollIntoView({ block:'nearest' });
 }
+function pgGuessSq(u){ try{ const t = new URL(u.replace(/^http:\/\//i, 'https://')); const m = /(#search\/|[?&](?:q|query|search|s|keyword)=)([^&#]*)/i.exec(t.href); if(m) return t.href.replace(m[0], m[1] + '{q}'); return t.origin + '/#search/{q}'; }catch(e){ return ''; } }
 async function pgSave(preview){
   const title = $('pgt').value.trim(), url = $('pgu').value.trim().replace(/^http:\/\//i, 'https://');
   if(!/^https:\/\//i.test(url)){ $('pgmsg').className = 'msg'; $('pgmsg').textContent = 'Enter the address starting with https://'; return null; }
@@ -326,7 +330,8 @@ window.addEventListener('message', e => { if(e.origin !== location.origin || !e.
 const pgNum = (v, mx) => Math.max(0, Math.min(mx, parseInt(v, 10) || 0));
 [['pgtr','t',1500],['pgtn','t',1500],['pgbr','b',400],['pgbn','b',400],['pglr','l',1500],['pgln','l',1500],['pgrr','r',1500],['pgrn','r',1500]].forEach(([id,k,mx]) => $(id).addEventListener('input', e => { if(!pg) return; pg.cfg[k] = pgNum(e.target.value, mx); pgSync(); pgPush(); }));
 [['pglock','lock'],['pgblock','block'],['pgkb','kb'],['pgz','z']].forEach(([id,k]) => $(id).addEventListener('change', e => { if(!pg) return; pg.cfg[k] = e.target.checked; pgPush(); }));
-$('pgsq').addEventListener('input', e => { if(!pg) return; pg.cfg.sq = e.target.value.trim(); });
+$('pgsq').addEventListener('input', e => { if(!pg) return; pg.cfg.sq = e.target.value.trim(); $('pgsbon').checked = !!pg.cfg.sq; });
+$('pgsbon').addEventListener('change', e => { if(!pg) return; if(!e.target.checked){ pg.cfg.sq = ''; $('pgsq').value = ''; return; } if(!pg.cfg.sq){ pg.cfg.sq = pgGuessSq($('pgu').value.trim()); $('pgsq').value = pg.cfg.sq; } });
 $('pghide').addEventListener('input', e => { if(!pg) return; pg.cfg.hide = e.target.value.split(',').map(x => x.trim()).filter(Boolean).slice(0, 10); });
 $('pgdirect').addEventListener('change', e => { if(!pg) return; pg.cfg.direct = e.target.checked; if(e.target.checked) pg.cfg.mirror = false; pgSave(true); });
 $('pgmirror').addEventListener('change', e => { if(!pg) return; pg.cfg.mirror = e.target.checked; if(e.target.checked) pg.cfg.direct = false; pgSave(true); });
