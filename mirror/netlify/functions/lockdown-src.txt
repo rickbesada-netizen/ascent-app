@@ -8,6 +8,7 @@
    <script src="ascent-embed-lockdown.js" data-no-select data-no-keys></script> */
 (function(){
   if(window.self === window.top) return;                    // not framed: do nothing
+  window.addEventListener('message', e => { try{ if(e.source === window.parent && e.data && e.data.t === 'aa-nav'){ if(e.data.d === 'reload') location.reload(); else history.go(e.data.d < 0 ? -1 : 1); } }catch(_){} });
   const stop = e => { e.preventDefault(); e.stopPropagation(); return false; };
   const me = document.currentScript, noSel = me && me.hasAttribute('data-no-select'), noKeys = me && me.hasAttribute('data-no-keys');
   const evs = ['contextmenu','dragstart']; if(noSel) evs.push('selectstart','copy','cut');

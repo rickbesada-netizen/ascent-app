@@ -34,7 +34,7 @@ f.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-pres
 f.referrerPolicy='no-referrer';
 zin.appendChild(f);st.appendChild(zin);
 if(c.sqsrc){var sb=document.createElement('form');sb.id='sbar';var si=document.createElement('input');si.type='search';si.placeholder='Search...';si.autocomplete='off';var sg=document.createElement('button');sg.type='submit';sg.textContent='Search';sb.appendChild(si);sb.appendChild(sg);document.body.appendChild(sb);
-  sb.addEventListener('submit',function(e){e.preventDefault();var q=si.value.trim();if(!q)return;var u=c.sqsrc.split('{q}').join(encodeURIComponent(q));f.src='about:blank';setTimeout(function(){f.src=u;},40);});}
+  sb.addEventListener('submit',function(e){e.preventDefault();var q=si.value.trim();if(!q)return;var u=c.sqsrc.split('{q}').join(encodeURIComponent(q));try{f.contentWindow.location.href=u;}catch(x){f.src=u;}});}
 var zs=1,lab=null,bar=null,hint=null;
 function layout(){
   var t=Math.max(0,+c.t||0),b=Math.max(0,+c.b||0);
@@ -43,7 +43,7 @@ function layout(){
   var l=Math.max(0,+c.l||0),r=Math.max(0,+c.r||0);
   st.style.width=r?'calc(100% - '+r+'px)':'100%';
   f.style.marginLeft=l?'-'+l+'px':'';f.style.width=l?'calc(100% + '+l+'px)':'';
-  f.setAttribute('scrolling',((t||b||c.lock)&&!c.kb)?'no':'yes');
+  f.setAttribute('scrolling',(c.lock&&!c.kb)?'no':'yes');
 }
 function setZ(v){zs=Math.max(0.5,Math.min(3,Math.round(v*100)/100));if(c.lock&&!c.kb&&zs>1)zs=1;
   zin.style.transform=zs===1?'':'scale('+zs+')';zin.style.width=zin.style.height=(100/zs)+'%';if(lab)lab.textContent=Math.round(zs*100)+'%';}
@@ -81,6 +81,9 @@ function draw(){
     bar.appendChild(mk('\\u2212',function(){setZ(zs-0.25);}));bar.appendChild(lab);
     bar.appendChild(mk('+',function(){setZ(zs+0.25);}));bar.appendChild(mk('\\u21BA',function(){setZ(1);}));
   }else lab=null;
+  var nv=function(d){return function(){try{f.contentWindow.postMessage({t:'aa-nav',d:d},'*');}catch(x){}};};
+  var nb=mk('\\u2039',nv(-1));nb.title='Back';var nf=mk('\\u203A',nv(1));nf.title='Forward';
+  bar.insertBefore(nf,bar.firstChild);bar.insertBefore(nb,bar.firstChild);
   var de=document.documentElement,fsOn=function(){return document.fullscreenElement||document.webkitFullscreenElement;};
   var fb=mk('\\u26F6',function(){try{if(fsOn()){(document.exitFullscreen||document.webkitExitFullscreen).call(document);}else{(de.requestFullscreen||de.webkitRequestFullscreen).call(de);}}catch(x){}});
   fb.title='Full screen';bar.appendChild(fb);
