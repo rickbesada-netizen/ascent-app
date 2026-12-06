@@ -45,15 +45,17 @@
     const seen = new WeakSet();
     const check = (el, win) => {
       if(el.__h || el.nodeType !== 1) return;
-      const tag = el.tagName;
-      if(tag === 'SCRIPT' || tag === 'STYLE' || tag === 'HTML' || tag === 'BODY' || tag === 'HEAD') return;
+      const tag = String(el.tagName || '').toUpperCase();
+      if(/^(SCRIPT|STYLE|HTML|BODY|HEAD|INPUT|TEXTAREA|SELECT|BUTTON|FORM|NAV|MAIN|HEADER|SECTION|UL|OL|LI|TABLE)$/.test(tag)) return;
+      if(el.closest && el.closest('input,textarea,select,form,[role=search],[role=dialog],[role=menu]') && tag !== 'IMG' && tag !== 'SVG') return;
       const txt = (el.textContent || '').trim();
+      const leaf = el.children.length === 0;
       let hit = false;
       if(tag === 'IMG') hit = has(el.alt) || has(el.currentSrc || el.src) || has(el.title);
-      else if(tag === 'IMAGE' || tag === 'USE') hit = has(el.getAttribute('href') || el.getAttribute('xlink:href'));
-      if(!hit && (has(el.getAttribute('aria-label')) || has(el.getAttribute('title')) || has(el.getAttribute('alt')))) hit = true;
-      if(!hit && txt.length > 0 && txt.length < 80 && has(txt)) hit = true;
-      if(!hit){ try{ const bg = win.getComputedStyle(el).backgroundImage; if(bg && bg !== 'none' && has(bg)) hit = true; }catch(_){} }
+      else if(tag === 'SVG' || tag === 'IMAGE') hit = has(el.getAttribute('aria-label')) || has(el.getAttribute('href') || el.getAttribute('xlink:href')) || (leaf && has(txt));
+      else if(leaf && txt.length > 0 && txt.length < 60 && has(txt)) hit = true;      // only the word itself, never a container
+      else if(leaf && (has(el.getAttribute('aria-label')) || has(el.getAttribute('title')))) hit = true;
+      if(!hit && leaf){ try{ const bg = win.getComputedStyle(el).backgroundImage; if(bg && bg !== 'none' && has(bg)) hit = true; }catch(_){} }
       if(hit){ el.__h = 1; el.style.setProperty('visibility', 'hidden', 'important'); }
     };
     const scan = (root, win) => { try{
