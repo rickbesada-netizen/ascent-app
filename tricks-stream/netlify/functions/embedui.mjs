@@ -83,7 +83,8 @@ function draw(){
   }else lab=null;
   var nv=function(d){return function(){try{f.contentWindow.postMessage({t:'aa-nav',d:d},'*');}catch(x){}};};
   var nb=mk('\\u2039',nv(-1));nb.title='Back';var nf=mk('\\u203A',nv(1));nf.title='Forward';
-  bar.insertBefore(nf,bar.firstChild);bar.insertBefore(nb,bar.firstChild);
+  var hb=mk('\\u2302',function(){try{f.contentWindow.location.href=D.src;}catch(x){f.src=D.src;}});hb.title='Home';
+  bar.insertBefore(hb,bar.firstChild);bar.insertBefore(nf,bar.firstChild);bar.insertBefore(nb,bar.firstChild);
   var de=document.documentElement,fsOn=function(){return document.fullscreenElement||document.webkitFullscreenElement;};
   var fb=mk('\\u26F6',function(){try{if(fsOn()){(document.exitFullscreen||document.webkitExitFullscreen).call(document);}else{(de.requestFullscreen||de.webkitRequestFullscreen).call(de);}}catch(x){}});
   fb.title='Full screen';bar.appendChild(fb);
