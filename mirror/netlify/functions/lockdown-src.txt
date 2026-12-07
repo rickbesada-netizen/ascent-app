@@ -36,7 +36,17 @@
     document.addEventListener('keydown', e => { if(e.key !== 'Enter') return; const a = e.target.closest && e.target.closest('a[data-ah]'); if(a){ a.setAttribute('href', a.getAttribute('data-ah')); a.removeAttribute('data-ah'); } }, true);
     const sh = document.createElement('style'); sh.textContent = 'a[data-ah]{cursor:pointer}'; document.head.appendChild(sh);
   }
-  if(!window.__trust) document.querySelectorAll('a[target="_blank"]').forEach(a => { a.removeAttribute('target'); });
+  if(!window.__trust){
+    const fix = root => { try{
+      (root.querySelectorAll ? root.querySelectorAll('a[target],area[target],form[target],base[target]') : []).forEach(n => { const t = n.getAttribute('target'); if(t && t !== '_self') n.removeAttribute('target'); });
+    }catch(_){} };
+    fix(document);
+    new MutationObserver(ms => { ms.forEach(m => { if(m.type === 'attributes'){ const n = m.target; const t = n.getAttribute && n.getAttribute('target'); if(t && t !== '_self') n.removeAttribute('target'); } else m.addedNodes.forEach(n => { if(n.nodeType === 1){ if(n.getAttribute && n.getAttribute('target')) n.removeAttribute('target'); fix(n); } }); }); }).observe(document.documentElement, {childList:true, subtree:true, attributes:true, attributeFilter:['target']});
+    const _click = HTMLAnchorElement.prototype.click;                      // links a script creates and clicks without adding them to the page
+    HTMLAnchorElement.prototype.click = function(){ try{ const t = this.getAttribute('target'); if(t && t !== '_self') this.removeAttribute('target'); }catch(_){} return _click.apply(this, arguments); };
+    const _submit = HTMLFormElement.prototype.submit;
+    HTMLFormElement.prototype.submit = function(){ try{ const t = this.getAttribute('target'); if(t && t !== '_self') this.removeAttribute('target'); }catch(_){} return _submit.apply(this, arguments); };
+  }
 
   /* hide logos / names the page owner listed (follows the element wherever the page puts it) */
   (function(){
