@@ -18,10 +18,10 @@
     const a = e.target.closest && e.target.closest('a');
     if(!a) return;
     if(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return stop(e);
-    if(a.target && a.target !== '_self') a.removeAttribute('target');   // plain left-click on a new-tab link: open in this frame instead
+    if(!window.__trust && a.target && a.target !== '_self') a.removeAttribute('target');   // plain left-click on a new-tab link: open in this frame instead
   }, true);
   const _open = window.open;                                 // sites that call window.open on a click (popups / "take me there"): load it here
-  window.open = function(u){ try{ if(u){ location.href = u; } }catch(_){} return null; };
+  if(!window.__trust) window.open = function(u){ try{ if(u){ location.href = u; } }catch(_){} return null; };
   document.addEventListener('submit', e => { const f = e.target; if(f && f.target && f.target !== '_self') f.removeAttribute('target'); }, true);
   if(noKeys) document.addEventListener('keydown', e => {
     const k = (e.key || '').toLowerCase();
@@ -36,7 +36,7 @@
     document.addEventListener('keydown', e => { if(e.key !== 'Enter') return; const a = e.target.closest && e.target.closest('a[data-ah]'); if(a){ a.setAttribute('href', a.getAttribute('data-ah')); a.removeAttribute('data-ah'); } }, true);
     const sh = document.createElement('style'); sh.textContent = 'a[data-ah]{cursor:pointer}'; document.head.appendChild(sh);
   }
-  document.querySelectorAll('a[target="_blank"]').forEach(a => { a.removeAttribute('target'); });
+  if(!window.__trust) document.querySelectorAll('a[target="_blank"]').forEach(a => { a.removeAttribute('target'); });
 
   /* hide logos / names the page owner listed (follows the element wherever the page puts it) */
   (function(){

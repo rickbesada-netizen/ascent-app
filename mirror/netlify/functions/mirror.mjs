@@ -16,7 +16,7 @@ async function upstreamFromTricks(id) {   // the website address you pasted in T
   const k = id || "";
   const hit = cache.get(k);
   if (hit && Date.now() - hit.at < 60000) return hit.v;
-  try { const r = await fetch("https://tricks-stream.netlify.app/mirror-config" + (id ? "?id=" + id : ""), { headers: { "cache-control": "no-cache" } }); const j = await r.json(); cache.set(k, { at: Date.now(), v: String(j.upstream || ""), hide: Array.isArray(j.hide) ? j.hide : [] }); } catch { cache.set(k, { at: Date.now() - 50000, v: hit ? hit.v : "" }); }
+  try { const r = await fetch("https://tricks-stream.netlify.app/mirror-config" + (id ? "?id=" + id : ""), { headers: { "cache-control": "no-cache" } }); const j = await r.json(); cache.set(k, { at: Date.now(), v: String(j.upstream || ""), hide: Array.isArray(j.hide) ? j.hide : [], trust: !!j.trust }); } catch { cache.set(k, { at: Date.now() - 50000, v: hit ? hit.v : "" }); }
   return cache.get(k).v;
 }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -77,8 +77,9 @@ async function handle(req) {
   let body = rewriteText(await r.text(), up, mirrorOrigin);
   if (/^text\/html/i.test(ct)) {
     body = body.replace(/<meta\b[^>]*http-equiv=["']?content-security-policy["']?[^>]*>/gi, "");
-    const hd = (cache.get(pageId || "") || {}).hide || [];
-    const tag = (hd.length ? '<script>window.__hide=' + JSON.stringify(hd).replace(/</g, "\\u003c") + ';</script>' : "") + '<script src="/__lockdown.js"></script>';
+    const ce = cache.get(pageId || "") || {};
+    const hd = ce.hide || [];
+    const tag = (ce.trust ? '<script>window.__trust=1;</script>' : "") + (hd.length ? '<script>window.__hide=' + JSON.stringify(hd).replace(/</g, "\\u003c") + ';</script>' : "") + '<script src="/__lockdown.js"></script>';
     body = /<head\b[^>]*>/i.test(body) ? body.replace(/<head\b[^>]*>/i, (m) => m + tag) : tag + body;
     out.set("Cache-Control", "no-store");
   }

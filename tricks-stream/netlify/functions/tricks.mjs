@@ -160,7 +160,7 @@ async function api(req, path) {
     const meta = { id, kind: "page", title: String(b.title || host).slice(0, 200), url: u, cfg: cleanCfg(b.cfg), source: "Page", created: old ? old.created : new Date().toISOString() };
     if (meta.cfg.sq) { try { if (new URL(meta.cfg.sq.split('{q}').join('x')).host !== new URL(u).host) meta.cfg.sq = ''; } catch { meta.cfg.sq = ''; } }
     await st.setJSON(`meta/${id}`, meta);
-    if (meta.cfg.mirror) { const mu = new URL(u); mu.hash = ""; const rec = { upstream: mu.pathname === "/" && !mu.search ? mu.origin : mu.href, hide: meta.cfg.hide || [] }; await cfgStore().setJSON("mirror", rec); await cfgStore().setJSON("mirror:" + id, rec); }
+    if (meta.cfg.mirror) { const mu = new URL(u); mu.hash = ""; const rec = { upstream: mu.pathname === "/" && !mu.search ? mu.origin : mu.href, hide: meta.cfg.hide || [], trust: !!meta.cfg.nosb }; await cfgStore().setJSON("mirror", rec); await cfgStore().setJSON("mirror:" + id, rec); }
     return json(req, { ...meta, target: u, url: `${url.origin}/embed/${id}` });
   }
   if (path === "/api/page/preview" && req.method === "GET") {
@@ -337,7 +337,7 @@ export default async (req) => {
   if (url.pathname.startsWith("/api/")) return api(req, url.pathname);
   if (url.pathname.startsWith("/videos/")) return play(req, url);
   if (url.pathname === "/relay") return relay(req, url);
-  if (url.pathname === "/mirror-config") { const pid = (url.searchParams.get("id") || "").toLowerCase(); let c = UUID.test(pid) ? await cfgStore().get("mirror:" + pid, { type: "json" }) : null; if (!c) c = await cfgStore().get("mirror", { type: "json" }); return new Response(JSON.stringify({ upstream: c && c.upstream || "", hide: c && Array.isArray(c.hide) ? c.hide : [] }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } }); }
+  if (url.pathname === "/mirror-config") { const pid = (url.searchParams.get("id") || "").toLowerCase(); let c = UUID.test(pid) ? await cfgStore().get("mirror:" + pid, { type: "json" }) : null; if (!c) c = await cfgStore().get("mirror", { type: "json" }); return new Response(JSON.stringify({ upstream: c && c.upstream || "", hide: c && Array.isArray(c.hide) ? c.hide : [], trust: !!(c && c.trust) }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } }); }
   if (url.pathname.startsWith("/embed/")) return embed(req, url);
   return new Response("Not found", { status: 404 });
 };
