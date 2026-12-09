@@ -17,7 +17,12 @@ const origin = new URL(cfg.url).origin;
 const originOf = u => { try { return new URL(u).origin; } catch (e) { return ''; } };
 const same = u => originOf(u) === origin;
 const isWeb = u => /^https?:\/\//i.test(u || '');
-const log = (...a) => { if (!app.isPackaged) console.log('[protect]', ...a); };
+const log = (...a) => { if (!app.isPackaged || process.env.ASCENT_PROTECT_LOG) console.log('[protect]', ...a); };
+// Sites an embedded frame may always move to: your site, its login/storage, and your own Tricks Stream / mirror.
+const TRUSTED = [new URL(cfg.url).host, 'supabase.co'].concat(cfg.trustedFrames || ['tricks-stream.netlify.app']);
+const hostOf = u => { try { return new URL(u).hostname.toLowerCase(); } catch (e) { return ''; } };
+const siteOf = h => { const p = h.split('.'); if (p.length <= 2) return h; const t = p.slice(-2).join('.'); return (p[p.length - 2].length <= 3 && p[p.length - 1].length === 2) ? p.slice(-3).join('.') : t; };
+const trusted = h => TRUSTED.some(t => h === t || h.endsWith('.' + t));
 
 // ---------- ad blocker ----------
 async function startAdblock() {
@@ -69,6 +74,17 @@ function create() {
     else log('blocked redirect', url, 'from', by && by.url);
   });
 
+  // Embedded frames: they may move around their own site, but not jump to a different one ("you won" ad pages),
+  // and never hand off to other apps (intent://, market://, googlechrome:// ...).
+  win.webContents.on('will-frame-navigate', (e) => {
+    if (e.isMainFrame) return;
+    const url = e.url;
+    if (!isWeb(url)) { if (!/^(about|blob|data):/i.test(url)) { e.preventDefault(); log('blocked frame opening another app', url); } return; }
+    const to = hostOf(url), from = e.frame ? hostOf(e.frame.url) : '';
+    if (!from || trusted(to) || siteOf(to) === siteOf(from)) return;
+    e.preventDefault(); log('blocked frame jumping to another site', url, 'from', from);
+  });
+
   win.webContents.on('did-fail-load', (e, code, desc, url, isMainFrame) => {
     if (isMainFrame && code !== -3) win.loadFile(path.join(__dirname, 'offline.html'), { query: { u: cfg.url } });
   });
@@ -82,6 +98,15 @@ app.on('web-contents-created', (_e, wc) => {
 
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 app.whenReady().then(async () => {
+  // Links to other apps (Chrome, Play Store, mail...) only open when your own site asks, never from an embedded page.
+  session.defaultSession.setPermissionRequestHandler((wc, permission, callback, details) => {
+    if (permission === 'openExternal') {
+      const ok = !!details.isMainFrame && same(details.requestingUrl || '');
+      if (!ok) log('blocked opening another app', details.externalURL, 'from', details.requestingUrl);
+      return callback(ok);
+    }
+    callback(true);   // everything else as before
+  });
   await startAdblock();   // before the first page loads, so the first page is protected too
   create();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) create(); });

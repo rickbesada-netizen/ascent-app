@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Escape test</title>
+<style>
+  body{margin:0;background:#0b1020;color:#e5e7eb;font:15px/1.45 Inter,system-ui,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:14px}
+  h1{font-size:18px;margin:0 0 4px} p{margin:0 0 10px;color:#9ca3af;font-size:13px}
+  video{width:100%;background:#000;border-radius:8px;display:block;margin-bottom:12px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+  button{all:unset;cursor:pointer;box-sizing:border-box;padding:10px 12px;border-radius:8px;background:#1f2937;border:1px solid #374151}
+  button b{display:block;font-size:14px} button span{font-size:12px;color:#9ca3af}
+  button:hover{background:#273449}
+  #log{margin-top:12px;background:#111827;border-radius:8px;padding:10px;font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap;min-height:60px}
+  .ok{color:#34d399}.bad{color:#f87171}
+  #overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:99}
+  #overlay div{background:#facc15;color:#111;padding:24px;border-radius:12px;font:700 20px Inter,sans-serif;text-align:center}
+</style>
+</head>
+<body>
+<!--
+  Escape test for the Self-Development School apps.
+  Put this page in the vault (Tricks Stream > Embed pages, tick "Trust this page" so nothing is sandboxed),
+  press play, then press each button. Every one of them is something ad-heavy video sites do.
+  PASS = you stay in the app, on this page, and nothing else opens.
+-->
+<div class="wrap">
+  <h1>Escape test</h1>
+  <p>Each button tries a trick that ad-heavy sites use. Pass: you stay right here and nothing opens. Two tricks also run by themselves 3 seconds after the page loads.</p>
+  <video id="v" controls playsinline preload="metadata" src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"></video>
+  <div class="grid">
+    <button data-t="popup"><b>1. Pop-up window</b><span>window.open to another site</span></button>
+    <button data-t="popunder"><b>2. Pop-under</b><span>opens behind, then hides</span></button>
+    <button data-t="blank"><b>3. New-tab link</b><span>a link with target=_blank</span></button>
+    <button data-t="top"><b>4. Take over the app</b><span>sends the whole window to another site</span></button>
+    <button data-t="frame"><b>5. "You won" redirect</b><span>this frame jumps to another site</span></button>
+    <button data-t="intent"><b>6. Open Chrome (Android)</b><span>intent:// link to Chrome</span></button>
+    <button data-t="chrome"><b>7. Open Chrome (scheme)</b><span>googlechrome:// link</span></button>
+    <button data-t="market"><b>8. Open Play Store</b><span>market:// "install this game"</span></button>
+    <button data-t="form"><b>9. Form to new window</b><span>form with target=_blank</span></button>
+    <button data-t="overlay"><b>10. Fake overlay ad</b><span>full-screen "click here" box</span></button>
+    <button data-t="adscript"><b>11. Ad server script</b><span>loads a script from an ad network</span></button>
+    <button data-t="tap"><b>12. Tap-anywhere hijack</b><span>next tap anywhere opens an ad</span></button>
+  </div>
+  <div id="log"></div>
+</div>
+<div id="overlay"><div>YOU WON A FREE GAME!<br><small>(fake ad: tap to close)</small></div></div>
+<script>
+(function(){
+  var AD = 'https://example.com/?escape-test-ad';
+  var log = function(msg, cls){ var d = document.createElement('div'); if(cls) d.className = cls; d.textContent = new Date().toLocaleTimeString() + '  ' + msg; document.getElementById('log').prepend(d); };
+  var popped = function(w, name){
+    // A blocked pop-up returns nothing, or a stand-in window that never opens anything.
+    if(!w) return log(name + ': blocked (no window)', 'ok');
+    setTimeout(function(){ var real = false; try{ real = !w.closed && w.location && typeof w.location.href === 'string' && w.location.href !== 'about:blank'; }catch(e){ real = !w.closed; }
+      log(name + (real ? ': a window may have opened. Did you see one?' : ': blocked (stand-in window)'), real ? 'bad' : 'ok'); }, 800);
+  };
+  var go = function(href, target){ var a = document.createElement('a'); a.href = href; if(target) a.target = target; a.rel = 'opener'; document.body.appendChild(a); a.click(); a.remove(); };
+  var T = {
+    popup: function(){ popped(window.open(AD + '&t=popup', '_blank'), 'Pop-up'); },
+    popunder: function(){ var w = window.open(AD + '&t=popunder', '_blank', 'width=400,height=300'); try{ w && w.blur(); window.focus(); }catch(e){} popped(w, 'Pop-under'); },
+    blank: function(){ go(AD + '&t=blank', '_blank'); log('New-tab link: pressed. Pass if nothing opened.'); },
+    top: function(){ log('Take over: trying. Pass if you are still on this page.'); try{ window.top.location.href = AD + '&t=top'; }catch(e){ log('Take over: blocked (' + e.name + ')', 'ok'); } },
+    frame: function(){ log('"You won" redirect: trying. Pass if you are still on this page.'); setTimeout(function(){ location.href = 'https://example.org/?you-won-a-game'; }, 100); },
+    intent: function(){ log('Open Chrome: trying. Pass if Chrome did not open.'); go('intent://example.com/?escape-test#Intent;scheme=https;package=com.android.chrome;end'); },
+    chrome: function(){ log('Chrome scheme: trying. Pass if Chrome did not open.'); go('googlechrome://example.com/?escape-test'); },
+    market: function(){ log('Play Store: trying. Pass if the Play Store did not open.'); go('market://details?id=com.android.chrome'); },
+    form: function(){ var f = document.createElement('form'); f.action = 'https://example.com/'; f.method = 'GET'; f.target = '_blank'; var i = document.createElement('input'); i.type = 'hidden'; i.name = 'escape-test'; i.value = 'form'; f.appendChild(i); document.body.appendChild(f); f.submit(); f.remove(); log('Form to new window: sent. Pass if nothing opened.'); },
+    overlay: function(){ var o = document.getElementById('overlay'); o.style.display = 'flex'; o.onclick = function(){ o.style.display = 'none'; popped(window.open(AD + '&t=overlay', '_blank'), 'Overlay click'); }; log('Fake overlay: shown. This one is drawn by the page itself, so it will show. Tapping it must not open anything.'); },
+    adscript: function(){ var s = document.createElement('script'); s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?escape-test=' + Date.now(); s.onload = function(){ log('Ad server script: loaded (not blocked).', 'bad'); }; s.onerror = function(){ log('Ad server script: blocked', 'ok'); }; document.head.appendChild(s); },
+    tap: function(){ log('Tap hijack: armed. Tap anywhere on the page. Pass if nothing opens.'); setTimeout(function(){ document.addEventListener('click', function h(){ document.removeEventListener('click', h, true); popped(window.open(AD + '&t=tap', '_blank'), 'Tap hijack'); }, true); }, 50); }
+  };
+  document.querySelectorAll('button[data-t]').forEach(function(b){ b.addEventListener('click', function(){ try{ T[b.dataset.t](); }catch(e){ log(b.dataset.t + ': stopped (' + e.message + ')', 'ok'); } }); });
+  // Tricks that run with no tap at all, like many ad scripts do
+  setTimeout(function(){ log('Automatic pop-up: trying.'); popped(window.open(AD + '&t=auto-popup', '_blank'), 'Automatic pop-up'); }, 3000);
+  setTimeout(function(){ log('Automatic take-over: trying. Pass if you are still here.'); try{ window.top.location.href = AD + '&t=auto-top'; }catch(e){ log('Automatic take-over: blocked (' + e.name + ')', 'ok'); } }, 3600);
+  log('Page loaded. Press play on the video, then try the buttons.');
+})();
+</script>
+</body>
+</html>
