@@ -25,7 +25,7 @@ try {
   fs.mkdirSync(path.dirname(ks), { recursive: true });
   fs.copyFileSync(path.join(__dirname, 'debug.keystore'), ks);
 } catch (e) { console.warn('could not set the fixed debug key', e.message); }
-const LISTS = ['https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/pro.mini.txt', 'https://adaway.org/hosts.txt', 'https://pgl.yoyo.org/adservers/serverlist.php?hostformat=nohtml&showintro=0&mimetype=plaintext'];
+const LISTS = ['https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts', 'https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/domains/pro.mini.txt', 'https://adaway.org/hosts.txt', 'https://pgl.yoyo.org/adservers/serverlist.php?hostformat=nohtml&showintro=0&mimetype=plaintext'];
 
 (async () => {
   const main = find(path.join(root, 'java'));
@@ -46,12 +46,14 @@ const LISTS = ['https://raw.githubusercontent.com/hagezi/dns-blocklists/main/dom
   const hosts = new Set(FALLBACK);
   for (const l of LISTS) {
     try {
-      const t = await (await fetch(l)).text();
+      const res = await fetch(l); if (!res.ok) throw new Error('HTTP ' + res.status);
+      const t = await res.text(); const before = hosts.size;
       for (let line of t.split('\n')) {
         line = line.replace(/#.*/, '').trim(); if (!line) continue;
         const parts = line.split(/\s+/); const h = (parts.length > 1 ? parts[1] : parts[0]).toLowerCase();
         if (/^[a-z0-9.-]+\.[a-z]{2,}$/.test(h) && h !== 'localhost') hosts.add(h);
       }
+      console.log('ad list', l, '+' + (hosts.size - before));
     } catch (e) { console.warn('could not download', l, e.message); }
   }
   [url.host].concat(extra).forEach(h => hosts.delete(h));
