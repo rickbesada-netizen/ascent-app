@@ -2436,7 +2436,7 @@ function sanitizeHtml(html){
       if(n.startsWith('on') || n === 'srcdoc' || n === 'formaction') el.removeAttribute(a.name);
       else if((n === 'href' || n === 'src' || n === 'xlink:href') && (v.startsWith('javascript:') || v.startsWith('data:text/html') || v.startsWith('vbscript:'))) el.removeAttribute(a.name);
     });
-    if(el.tagName === 'A'){ el.setAttribute('target','_blank'); el.setAttribute('rel','noopener noreferrer'); }
+    if(el.tagName === 'A'){ el.setAttribute('target','_blank'); el.setAttribute('rel','noopener');   // keep the referrer: the desktop app uses it to tell your own links from pop-ups }
     if(el.tagName === 'IFRAME'){
       const fsrc = el.getAttribute('src') || '';
       if(/^https:\/\/(www\.)?(youtube(-nocookie)?\.com|player\.vimeo\.com)\//i.test(fsrc)){
