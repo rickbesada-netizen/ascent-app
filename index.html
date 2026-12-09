@@ -5320,5 +5320,32 @@ tryRestoreSession();
   }
 })();
 </script>
+<script>
+/* Pop-up and redirect protection.
+   Android app: the app gives only this site a private "AscentNative" channel. Every pop-up and every jump to another site is
+   blocked there, so this site's own links to other sites (lesson links, files) are sent through that channel instead.
+   Website in a normal browser: if an embedded video page tries to send the whole site somewhere else, the browser asks first. */
+(function(){
+  var nat = window.AscentNative;
+  var isElectron = /Electron/i.test(navigator.userAgent || '');
+  var isCap = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  function outside(u){ try{ var x = new URL(u, location.href); return /^https?:$/.test(x.protocol) && x.origin !== location.origin ? x.href : ''; }catch(e){ return ''; } }
+  if(nat && typeof nat.postMessage === 'function'){
+    var _open = window.open;
+    window.open = function(u){ var x = outside(u); if(x){ try{ nat.postMessage(x); }catch(e){} return null; } return _open.apply(window, arguments); };
+    document.addEventListener('click', function(e){
+      var a = e.target && e.target.closest && e.target.closest('a[href]'); if(!a || e.defaultPrevented) return;
+      var x = outside(a.href); if(!x) return;
+      e.preventDefault(); try{ nat.postMessage(x); }catch(err){}
+    });
+  }
+  if(!isElectron && !isCap){
+    window.addEventListener('beforeunload', function(e){
+      var s = document.getElementById('rv-stage');
+      if(s && s.isConnected && s.querySelector('iframe')){ e.preventDefault(); e.returnValue = ''; return ''; }
+    });
+  }
+})();
+</script>
 </body>
 </html>

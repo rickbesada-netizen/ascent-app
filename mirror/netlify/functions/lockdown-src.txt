@@ -20,8 +20,10 @@
     if(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return stop(e);
     if(!window.__trust && a.target && a.target !== '_self') a.removeAttribute('target');   // plain left-click on a new-tab link: open in this frame instead
   }, true);
-  const _open = window.open;                                 // sites that call window.open on a click (popups / "take me there"): load it here
-  if(!window.__trust) window.open = function(u){ try{ if(u){ location.href = u; } }catch(_){} return null; };
+  // Pop-ups never open. Players that check whether pop-ups work get a stand-in window back (not null),
+  // so they keep playing; pop-under ads get the same stand-in and go nowhere.
+  const fakeWin = () => { const w = { closed:false, opener:window, close(){ w.closed = true; }, focus(){}, blur(){}, postMessage(){}, document:{ write(){}, writeln(){}, open(){}, close(){} }, location:{ href:'about:blank', assign(){}, replace(){} } }; w.window = w; w.self = w; return w; };
+  window.open = function(u){ try{ if(!window.__trust && u){ const x = new URL(u, location.href); if(x.origin === location.origin) location.href = x.href; } }catch(_){} return fakeWin(); };
   document.addEventListener('submit', e => { const f = e.target; if(f && f.target && f.target !== '_self') f.removeAttribute('target'); }, true);
   if(noKeys) document.addEventListener('keydown', e => {
     const k = (e.key || '').toLowerCase();
