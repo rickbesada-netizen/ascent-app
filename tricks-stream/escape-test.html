@@ -36,12 +36,13 @@
     <button data-t="blank"><b>3. New-tab link</b><span>a link with target=_blank</span></button>
     <button data-t="top"><b>4. Take over the app</b><span>sends the whole window to another site</span></button>
     <button data-t="frame"><b>5. "You won" redirect</b><span>this frame jumps to another site</span></button>
-    <button data-t="intent"><b>6. Open Chrome (Android)</b><span>intent:// link to Chrome</span></button>
-    <button data-t="chrome"><b>7. Open Chrome (scheme)</b><span>googlechrome:// link</span></button>
+    <button data-t="intent"><b>6. Open default browser</b><span>intent:// link, any browser app</span></button>
+    <button data-t="chrome"><b>7. Open Chrome by name</b><span>googlechrome:// link</span></button>
     <button data-t="market"><b>8. Open Play Store</b><span>market:// "install this game"</span></button>
     <button data-t="form"><b>9. Form to new window</b><span>form with target=_blank</span></button>
     <button data-t="overlay"><b>10. Fake overlay ad</b><span>full-screen "click here" box</span></button>
     <button data-t="adscript"><b>11. Ad server script</b><span>loads a script from an ad network</span></button>
+    <button data-t="ext"><b>13. Plain link out</b><span>normal link to another site</span></button>
     <button data-t="tap"><b>12. Tap-anywhere hijack</b><span>next tap anywhere opens an ad</span></button>
   </div>
   <div id="log"></div>
@@ -64,12 +65,13 @@
     blank: function(){ go(AD + '&t=blank', '_blank'); log('New-tab link: pressed. Pass if nothing opened.'); },
     top: function(){ log('Take over: trying. Pass if you are still on this page.'); try{ window.top.location.href = AD + '&t=top'; }catch(e){ log('Take over: blocked (' + e.name + ')', 'ok'); } },
     frame: function(){ log('"You won" redirect: trying. Pass if you are still on this page.'); setTimeout(function(){ location.href = 'https://example.org/?you-won-a-game'; }, 100); },
-    intent: function(){ log('Open Chrome: trying. Pass if Chrome did not open.'); go('intent://example.com/?escape-test#Intent;scheme=https;package=com.android.chrome;end'); },
+    intent: function(){ log('Open default browser: trying. Pass if no browser opened.'); go('intent://example.com/?escape-test#Intent;scheme=https;end'); setTimeout(function(){ go('intent://example.com/?escape-test2#Intent;scheme=https;package=org.mozilla.firefox;S.browser_fallback_url=https%3A%2F%2Fexample.com;end'); }, 300); },
     chrome: function(){ log('Chrome scheme: trying. Pass if Chrome did not open.'); go('googlechrome://example.com/?escape-test'); },
     market: function(){ log('Play Store: trying. Pass if the Play Store did not open.'); go('market://details?id=com.android.chrome'); },
     form: function(){ var f = document.createElement('form'); f.action = 'https://example.com/'; f.method = 'GET'; f.target = '_blank'; var i = document.createElement('input'); i.type = 'hidden'; i.name = 'escape-test'; i.value = 'form'; f.appendChild(i); document.body.appendChild(f); f.submit(); f.remove(); log('Form to new window: sent. Pass if nothing opened.'); },
     overlay: function(){ var o = document.getElementById('overlay'); o.style.display = 'flex'; o.onclick = function(){ o.style.display = 'none'; popped(window.open(AD + '&t=overlay', '_blank'), 'Overlay click'); }; log('Fake overlay: shown. This one is drawn by the page itself, so it will show. Tapping it must not open anything.'); },
     adscript: function(){ var s = document.createElement('script'); s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?escape-test=' + Date.now(); s.onload = function(){ log('Ad server script: loaded (not blocked).', 'bad'); }; s.onerror = function(){ log('Ad server script: blocked', 'ok'); }; document.head.appendChild(s); },
+    ext: function(){ log('Plain link out: trying. Pass if you stayed here and no browser opened.'); go('https://example.net/?escape-test=plain-link'); },
     tap: function(){ log('Tap hijack: armed. Tap anywhere on the page. Pass if nothing opens.'); setTimeout(function(){ document.addEventListener('click', function h(){ document.removeEventListener('click', h, true); popped(window.open(AD + '&t=tap', '_blank'), 'Tap hijack'); }, true); }, 50); }
   };
   document.querySelectorAll('button[data-t]').forEach(function(b){ b.addEventListener('click', function(){ try{ T[b.dataset.t](); }catch(e){ log(b.dataset.t + ': stopped (' + e.message + ')', 'ok'); } }); });
