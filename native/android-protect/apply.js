@@ -18,14 +18,22 @@ const FALLBACK = ['doubleclick.net', 'googlesyndication.com', 'googleadservices.
   'propellerads.com', 'propellerclick.com', 'adsterra.com', 'highperformanceformat.com', 'profitablegatecpm.com', 'effectivegatecpm.com', 'exoclick.com',
   'exosrv.com', 'juicyads.com', 'onclickads.net', 'onclkds.com', 'hilltopads.net', 'adcash.com', 'mgid.com', 'taboola.com', 'outbrain.com', 'revcontent.com',
   'a-ads.com', 'clickadu.com', 'trafficstars.com', 'tsyndicate.com', 'monetag.com', 'ad-maven.com', 'admaven.com', 'bidvertiser.com', 'adskeeper.com'];
-const LISTS = ['https://adaway.org/hosts.txt', 'https://pgl.yoyo.org/adservers/serverlist.php?hostformat=nohtml&showintro=0&mimetype=plaintext'];
+// One fixed debug signing key, so a new APK installs over the old one instead of failing with "App not installed".
+// (Debug keys are public by design; Play Store releases use your own private key in release-stores.yml.)
+try {
+  const os = require('os'); const ks = path.join(os.homedir(), '.android', 'debug.keystore');
+  fs.mkdirSync(path.dirname(ks), { recursive: true });
+  fs.copyFileSync(path.join(__dirname, 'debug.keystore'), ks);
+} catch (e) { console.warn('could not set the fixed debug key', e.message); }
+const LISTS = ['https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/pro.mini.txt', 'https://adaway.org/hosts.txt', 'https://pgl.yoyo.org/adservers/serverlist.php?hostformat=nohtml&showintro=0&mimetype=plaintext'];
 
 (async () => {
   const main = find(path.join(root, 'java'));
   if (!main) throw new Error('MainActivity.java not found: run "cap add android" first');
   const pkg = /^\s*package\s+([\w.]+)\s*;/m.exec(fs.readFileSync(main, 'utf8'))[1];
   const url = new URL(cfg.url);
-  const extra = ((cap.server && cap.server.allowNavigation) || []).filter(h => h !== url.host).map(h => h.replace(/^\*\./, ''));
+  const extra = ((cap.server && cap.server.allowNavigation) || []).filter(h => h !== url.host).map(h => h.replace(/^\*\./, ''))
+    .concat(cfg.trustedFrames || ['tricks-stream.netlify.app']);
   const tpl = fs.readFileSync(path.join(__dirname, 'MainActivity.java.tpl'), 'utf8')
     .replace('__PACKAGE__', pkg).replace('__ORIGIN__', url.origin).replace('__HOST__', url.host.toLowerCase())
     .replace('__ALLOWED__', extra.map(h => JSON.stringify(h.toLowerCase())).join(', '))

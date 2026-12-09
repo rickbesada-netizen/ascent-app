@@ -3,6 +3,7 @@ package __PACKAGE__;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Message;
 import android.util.Log;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -12,6 +13,7 @@ import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.BridgeWebChromeClient;
 import com.getcapacitor.BridgeWebViewClient;
 
 import java.io.BufferedReader;
@@ -20,6 +22,7 @@ import java.io.InputStreamReader;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Self-Development School app with built-in protection (added by native/android-protect/apply.js at build time):
@@ -35,6 +38,9 @@ public class MainActivity extends BridgeActivity {
     private static final String[] ALLOWED_SUFFIXES = new String[] { __ALLOWED__ };
     private static final boolean ADBLOCK = __ADBLOCK__;
     private static volatile Set<String> adHosts = Collections.emptySet();
+    // Sites that embedded frames were opened on. A frame may move around inside these, but a frame that tries to
+    // jump to some other site (ad redirects, "you won" game pages) is stopped.
+    private static final Set<String> frameHosts = ConcurrentHashMap.newKeySet();
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -42,14 +48,27 @@ public class MainActivity extends BridgeActivity {
         if (ADBLOCK) loadAdHosts();
         WebView wv = bridge.getWebView();
         wv.getSettings().setJavaScriptCanOpenWindowsAutomatically(false);
-        wv.getSettings().setSupportMultipleWindows(false);
+        // Pop-ups are asked for as new windows, and every new window is refused, so they never show and never
+        // reach the phone's browser.
+        wv.getSettings().setSupportMultipleWindows(true);
+        wv.setWebChromeClient(new BridgeWebChromeClient(bridge) {
+            @Override
+            public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+                Log.i(TAG, "blocked pop-up window");
+                return false;
+            }
+        });
 
         bridge.setWebViewClient(new BridgeWebViewClient(bridge) {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri u = request.getUrl();
+                String h = u.getHost();
+                if (h != null && !request.isForMainFrame() && "GET".equalsIgnoreCase(request.getMethod())) {
+                    String acc = request.getRequestHeaders() == null ? null : request.getRequestHeaders().get("Accept");
+                    if (acc != null && acc.startsWith("text/html")) frameHosts.add(h.toLowerCase());   // a page opening inside a frame
+                }
                 if (ADBLOCK) {
-                    Uri u = request.getUrl();
-                    String h = u.getHost();
                     if (h != null && isAd(h.toLowerCase())) {
                         return new WebResourceResponse("text/plain", "utf-8", 204, "No Content", Collections.<String, String>emptyMap(), new ByteArrayInputStream(new byte[0]));
                     }
@@ -63,8 +82,14 @@ public class MainActivity extends BridgeActivity {
                 String scheme = u.getScheme() == null ? "" : u.getScheme().toLowerCase();
                 boolean web = scheme.equals("http") || scheme.equals("https");
                 if (!request.isForMainFrame()) {
-                    // inside an embedded page: it may move around within its own frame, but never hand off to other apps
-                    return !web;
+                    // inside an embedded page: never hand off to other apps, and never jump to a new site
+                    if (!web) return true;
+                    String h = u.getHost() == null ? "" : u.getHost().toLowerCase();
+                    if (allowedHost(h) || frameHosts.contains(h) || sameSite(h)) return false;
+                    if (ADBLOCK && isAd(h)) return true;
+                    if (request.isRedirect()) return false;   // a server forwarding the frame's own page
+                    Log.i(TAG, "blocked frame jumping to another site: " + u);
+                    return true;
                 }
                 if (web && allowedHost(u.getHost())) return super.shouldOverrideUrlLoading(view, request);
                 Log.i(TAG, "blocked jump away from the app: " + u);
@@ -95,6 +120,21 @@ public class MainActivity extends BridgeActivity {
         if (host.equals(APP_HOST)) return true;
         for (String s : ALLOWED_SUFFIXES) if (host.equals(s) || host.endsWith("." + s)) return true;
         return false;
+    }
+
+    // same site as a frame that is already open (e.g. www.example.com vs player.example.com)
+    private static boolean sameSite(String host) {
+        String base = site(host);
+        for (String f : frameHosts) if (site(f).equals(base)) return true;
+        return false;
+    }
+    private static String site(String h) {
+        String[] p = h.split("\\.");
+        if (p.length <= 2) return h;
+        String last2 = p[p.length - 2] + "." + p[p.length - 1];
+        // two-part endings like com.au / co.uk
+        if (p[p.length - 2].length() <= 3 && p[p.length - 1].length() == 2 && p.length >= 3) return p[p.length - 3] + "." + last2;
+        return last2;
     }
 
     private static boolean isAd(String host) {
