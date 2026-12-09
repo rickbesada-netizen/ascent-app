@@ -517,6 +517,11 @@
   .rv-row{display:flex;gap:8px;align-items:center;}
   .rv-row .cv-btn{flex:1;justify-content:center;}
   .rv-stage{position:relative;aspect-ratio:16/9;width:100%;background:#000;border-radius:8px;overflow:hidden;}
+  .rv-ctl{position:absolute;left:8px;top:8px;z-index:9;display:flex;align-items:center;gap:2px;background:rgba(17,24,39,.8);border-radius:10px;padding:3px;}
+  .rv-ctl button{all:unset;cursor:pointer;color:#fff;min-width:34px;height:32px;text-align:center;font:600 15px/32px Inter,system-ui,sans-serif;border-radius:7px;}
+  .rv-ctl button:hover,.rv-ctl button:focus-visible{background:rgba(255,255,255,.16);}
+  .rv-ctl .rv-vol{color:#fff;font:600 12px/32px Inter,sans-serif;min-width:44px;text-align:center;}
+  .rv-stage:fullscreen,.rv-stage:-webkit-full-screen{aspect-ratio:auto;width:100vw;height:100vh;border-radius:0;}
   .aa-frame{margin:12px 0;}
   .rte-area .aa-frame{border:2px dashed #818CF8;border-radius:8px;background:#EEF2FF;padding:22px;text-align:center;color:#3730A3;font-weight:600;cursor:pointer;}
   .rte-area .aa-frame::before{content:'Protected frame: ' attr(data-u) ' (click to edit)';word-break:break-all;}
@@ -3943,6 +3948,36 @@ function aaDialog(cur, done){
     } });
 }
 
+/* Player buttons, top-left of the vault player: play/pause, volume down/up, mute, full screen.
+   Your own videos are controlled directly. For pages (Tricks Stream embeds and the mirror), the buttons send the
+   command into the page, and the script there applies it to the videos on your page. Full screen works for both. */
+function rvControls(stage, el, isPage){
+  const bar = document.createElement('div'); bar.className = 'rv-ctl';
+  const send = c => { try{ el.contentWindow && el.contentWindow.postMessage({ __ascentCtl: c }, '*'); }catch(e){} };
+  const mk = (txt, title, f) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.title = title; b.setAttribute('aria-label', title); b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); f(b); }); bar.appendChild(b); return b; };
+  const vol = document.createElement('span'); vol.className = 'rv-vol';
+  const showVol = () => { if(!isPage) vol.textContent = el.muted ? 'Muted' : Math.round(el.volume * 100) + '%'; };
+  const pp = mk('▶', 'Play / pause', () => { if(isPage) return send('toggle'); if(el.paused) el.play().catch(() => {}); else el.pause(); });
+  if(!isPage){ const sync = () => { pp.textContent = el.paused ? '▶' : '❚❚'; }; el.addEventListener('play', sync); el.addEventListener('pause', sync); }
+  else pp.textContent = '▶❚❚';
+  mk('−', 'Volume down', () => { if(isPage) return send('down'); el.muted = false; el.volume = Math.max(0, Math.round((el.volume - 0.1) * 10) / 10); showVol(); });
+  mk('+', 'Volume up', () => { if(isPage) return send('up'); el.muted = false; el.volume = Math.min(1, Math.round((el.volume + 0.1) * 10) / 10); showVol(); });
+  mk('🔇', 'Mute / unmute', () => { if(isPage) return send('mute'); el.muted = !el.muted; showVol(); });
+  if(!isPage){ bar.appendChild(vol); el.addEventListener('volumechange', showVol); showVol(); }
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const fs = mk('⛶', 'Full screen', async () => {
+    try{
+      if(fsEl()){ await (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen()); return; }
+      if(stage.requestFullscreen) await stage.requestFullscreen({ navigationUI: 'hide' });
+      else if(stage.webkitRequestFullscreen) stage.webkitRequestFullscreen();
+      else if(!isPage && el.webkitEnterFullscreen) { el.webkitEnterFullscreen(); return; }   // iPhone: the video's own full screen
+      try{ await screen.orientation.lock('landscape'); }catch(e){}
+    }catch(e){ if(!isPage && el.webkitEnterFullscreen) try{ el.webkitEnterFullscreen(); }catch(x){} }
+  });
+  const onFs = () => { fs.textContent = fsEl() ? '✕' : '⛶'; fs.title = fsEl() ? 'Exit full screen' : 'Full screen'; if(!fsEl()) try{ screen.orientation.unlock(); }catch(e){} if(stage._rl) setTimeout(stage._rl, 50); };
+  document.addEventListener('fullscreenchange', onFs); document.addEventListener('webkitfullscreenchange', onFs);
+  stage.appendChild(bar);
+}
 async function rvPlay(it, opts){
   opts = opts || {}; const asStu = !!opts.asStudent, staffCtl = isStaff() && it.play_as === 'page' && !asStu;
   const root = openModal({ title: it.title, width: 960, bodyHTML:'<div class="rv-stage" id="rv-stage"><div style="color:#fff;padding:24px;">Getting your secure link…</div></div><div class="muted" style="margin-top:10px;font-size:12.5px;">This link is made just for you and expires after a few hours.</div>', footerHTML: (staffCtl ? '<div style="flex:1;display:grid;grid-template-columns:auto 1fr 84px;gap:8px 10px;align-items:center;min-width:0;"><label class="cv-label" style="margin:0;">Hide top (px)</label><input type="range" id="rv-rng" min="0" max="1500" step="5"><input class="cv-input" id="rv-num" type="number" min="0" max="1500"><label class="cv-label" style="margin:0;">Hide bottom (px)</label><input type="range" id="rv-rngb" min="0" max="400" step="5"><input class="cv-input" id="rv-numb" type="number" min="0" max="400"><label class="cv-label" style="margin:0;">Cover areas</label><div style="grid-column:2 / 4;display:flex;gap:10px;align-items:center;flex-wrap:wrap;"><button class="cv-btn" id="rv-addmask" type="button">+ Black box</button><button class="cv-btn" id="rv-addshield" type="button" title="Invisible: blocks clicks and right-click in this area">+ Click shield</button><label style="font-size:12.5px;display:flex;gap:6px;align-items:center;"><input type="checkbox" id="rv-block"> View only (block all clicks)</label><label style="font-size:12.5px;display:flex;gap:6px;align-items:center;"><input type="checkbox" id="rv-kb"> Keyboard only (mouse blocked)</label><label style="font-size:12.5px;display:flex;gap:6px;align-items:center;"><input type="checkbox" id="rv-lock"> Lock scrolling</label><span class="muted" style="font-size:12px;">Drag a box to move it, pull the corner to resize.</span></div></div><button class="cv-btn" id="rv-savecrop">Save</button><button class="cv-btn" id="rv-stuview">Student view</button>' : '') + (isStaff() && asStu ? '<div style="flex:1;display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><span class="muted">Student view</span><button class="cv-btn" data-w="960">Computer</button><button class="cv-btn" data-w="768">Tablet</button><button class="cv-btn" data-w="390">Phone</button></div>' + (it.play_as === 'page' ? '<button class="cv-btn" id="rv-back">Back to editing</button>' : '') : '') + '<button class="cv-btn primary" data-close>Close</button>' });
@@ -3968,6 +4003,7 @@ async function rvPlay(it, opts){
         stage.innerHTML = '<div style="color:#fff;padding:24px;line-height:1.5;">' + esc(why) + '</div>';
       }); }
     stage.appendChild(el);
+    rvControls(stage, el, r.play_as === 'page');
     (root || document).querySelectorAll('[data-w]').forEach(b => b.addEventListener('click', () => { const m = (root || document).querySelector('.cv-modal'); if(m) m.style.maxWidth = b.dataset.w + 'px'; if(stage._rl) stage._rl(); }));
     if(r.play_as === 'page'){
       const q = sel => (root || document).querySelector(sel);

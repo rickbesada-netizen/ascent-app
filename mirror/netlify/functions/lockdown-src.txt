@@ -88,3 +88,5 @@
     run(); setInterval(run, 700);
   })();
 })();
+// Ascent player buttons (play/pause/volume) talk to the videos on this page through this listener.
+(function(){if(window.__ascCtl)return;window.__ascCtl=1;function med(){return [].slice.call(document.querySelectorAll('video,audio'));}window.addEventListener('message',function(e){var d=e.data;if(!d||typeof d!=='object'||!d.__ascentCtl)return;var c=d.__ascentCtl;med().forEach(function(m){try{if(c==='toggle'){if(m.paused)m.play();else m.pause();}else if(c==='play')m.play();else if(c==='pause')m.pause();else if(c==='up'){m.muted=false;m.volume=Math.min(1,Math.round((m.volume+0.1)*10)/10);}else if(c==='down'){m.volume=Math.max(0,Math.round((m.volume-0.1)*10)/10);}else if(c==='mute'){m.muted=!m.muted;}}catch(x){}});[].slice.call(document.querySelectorAll('iframe')).forEach(function(f){try{f.contentWindow.postMessage(d,'*');}catch(x){}});});})();
