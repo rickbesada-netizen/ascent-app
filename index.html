@@ -2441,7 +2441,7 @@ function sanitizeHtml(html){
       if(n.startsWith('on') || n === 'srcdoc' || n === 'formaction') el.removeAttribute(a.name);
       else if((n === 'href' || n === 'src' || n === 'xlink:href') && (v.startsWith('javascript:') || v.startsWith('data:text/html') || v.startsWith('vbscript:'))) el.removeAttribute(a.name);
     });
-    if(el.tagName === 'A'){ el.setAttribute('target','_blank'); el.setAttribute('rel','noopener');   // keep the referrer: the desktop app uses it to tell your own links from pop-ups }
+    if(el.tagName === 'A'){ el.setAttribute('target','_blank'); el.setAttribute('rel','noopener'); /* keep the referrer: the desktop app uses it to tell your own links from pop-ups */ }
     if(el.tagName === 'IFRAME'){
       const fsrc = el.getAttribute('src') || '';
       if(/^https:\/\/(www\.)?(youtube(-nocookie)?\.com|player\.vimeo\.com)\//i.test(fsrc)){
@@ -2576,6 +2576,29 @@ function askForm({title, fields, ok}){
 
 /* ---- Pop-up menu ---- */
 function closePop(){ const p = document.getElementById('cv-pop'); if(p) p.remove(); }
+/* Director only: take someone out of this course, or remove their account from the whole school. */
+function peopleRemoveMenu(anchor, uid, name, d){
+  if(session.role !== 'director') return;
+  const setupMsg = 'Removing people is not set up yet (run SQL step 24 in Supabase)';
+  const items = [];
+  if(activeCourseId) items.push({ label: 'Remove from this course', fn: async () => {
+    if(!confirm(`Remove ${name} from this course? Their account stays, and you can add them back later.`)) return;
+    try{
+      await pgFetch(`/course_memberships?course_id=eq.${activeCourseId}&uid=eq.${uid}`, { method:'DELETE', headers:{ 'Prefer':'return=representation' } })
+        .then(rows => { if(Array.isArray(rows) && !rows.length) throw new Error(setupMsg); });
+      showToast(name + ' was removed from this course'); d.reload();
+    }catch(e){ showToast(/policy|permission|row-level/i.test(e.message || '') ? setupMsg : (e.message || 'Could not remove')); }
+  }});
+  items.push({ label: 'Delete account from the school', danger: true, fn: async () => {
+    if(!confirm(`Delete ${name}'s account permanently? They are removed from every course, and their progress, submissions and points are erased. This cannot be undone.`)) return;
+    if(prompt(`Type DELETE to remove ${name}`) !== 'DELETE') return;
+    try{
+      await pgFetch('/rpc/director_delete_account', { method:'POST', body: JSON.stringify({ target: uid }) });
+      showToast(name + "'s account was deleted"); d.reload();
+    }catch(e){ showToast(/director_delete_account|schema cache|Could not find/i.test(e.message || '') ? setupMsg : (e.message || 'Could not delete the account')); }
+  }});
+  popMenu(anchor, items);
+}
 function popMenu(anchor, items, opts){
   closePop();
   const m = document.createElement('div'); m.className = 'cv-pop'; m.id = 'cv-pop';
@@ -3284,6 +3307,7 @@ async function renderPeople(){
   }, host, 'people');
   if(!d) return;
   d.reload = async (tab) => { if(tab) peopleTab = tab; renderPeople(); };
+  const isDir = session.role === 'director';
   let q = '', role = 'all';
   const draw = () => {
     if(peopleTab !== 'everyone' && peopleTab !== 'groups' && !d.sets.find(s => s.id === peopleTab)) peopleTab = 'everyone';
@@ -3292,8 +3316,8 @@ async function renderPeople(){
     if(peopleTab === 'everyone'){
       html += `<div class="cv-tool"><input class="cv-input search" id="pp-search" placeholder="Search people" value="${esc(q)}"><select class="cv-select" id="pp-role"><option value="all">All Roles</option><option value="student">Student</option><option value="teacher">Teacher</option><option value="director">Director</option></select></div>`;
       const list = d.members.filter(p => (role === 'all' || p.courseRole === role) && (!q || (p.displayName + ' ' + p.email).toLowerCase().includes(q))).sort((a,b) => a.displayName.localeCompare(b.displayName));
-      html += `<div class="cv-wrap"><table class="cv-table"><thead><tr><th>Name</th>${staff ? '<th>Login ID</th>' : ''}<th>Section</th><th>Role</th>${staff ? '<th>Last Activity</th><th class="num">Points</th>' : ''}</tr></thead><tbody>` +
-        (list.length ? list.map(p => { const pr = d.prog.find(x => x.uid === p.uid); return `<tr><td><span style="display:inline-flex;align-items:center;gap:10px;"><span style="width:30px;height:30px;border-radius:50%;background:#EEF0FF;color:#4338CA;font-weight:700;font-size:12px;display:inline-flex;align-items:center;justify-content:center;">${esc(initials(p.displayName))}</span><a>${esc(p.displayName)}</a></span></td>${staff ? `<td class="muted">${esc(p.email)}</td>` : ''}<td class="muted">${esc((d.secs[p.uid] || []).join(', '))}</td><td>${esc(p.courseRole === 'student' ? 'Student' : p.courseRole === 'director' ? 'Director' : 'Teacher')}</td>${staff ? `<td class="muted">${pr && pr.last_active_date ? esc(fmtDate(pr.last_active_date)) : '–'}</td><td class="num">${pr ? pr.points : '–'}</td>` : ''}</tr>`; }).join('') : '<tr><td colspan="7" class="muted" style="text-align:center;padding:24px;">No one matches.</td></tr>') + '</tbody></table></div>';
+      html += `<div class="cv-wrap"><table class="cv-table"><thead><tr><th>Name</th>${staff ? '<th>Login ID</th>' : ''}<th>Section</th><th>Role</th>${staff ? '<th>Last Activity</th><th class="num">Points</th>' : ''}${isDir ? '<th></th>' : ''}</tr></thead><tbody>` +
+        (list.length ? list.map(p => { const pr = d.prog.find(x => x.uid === p.uid); return `<tr><td><span style="display:inline-flex;align-items:center;gap:10px;"><span style="width:30px;height:30px;border-radius:50%;background:#EEF0FF;color:#4338CA;font-weight:700;font-size:12px;display:inline-flex;align-items:center;justify-content:center;">${esc(initials(p.displayName))}</span><a>${esc(p.displayName)}</a></span></td>${staff ? `<td class="muted">${esc(p.email)}</td>` : ''}<td class="muted">${esc((d.secs[p.uid] || []).join(', '))}</td><td>${esc(p.courseRole === 'student' ? 'Student' : p.courseRole === 'director' ? 'Director' : 'Teacher')}</td>${staff ? `<td class="muted">${pr && pr.last_active_date ? esc(fmtDate(pr.last_active_date)) : '–'}</td><td class="num">${pr ? pr.points : '–'}</td>` : ''}${isDir ? `<td style="text-align:right;">${p.role !== 'director' && p.uid !== session.uid ? `<button class="cv-btn" data-rm="${esc(p.uid)}" data-name="${esc(p.displayName)}" title="Remove ${esc(p.displayName)}" aria-label="Remove ${esc(p.displayName)}">Remove</button>` : ''}</td>` : ''}</tr>`; }).join('') : '<tr><td colspan="7" class="muted" style="text-align:center;padding:24px;">No one matches.</td></tr>') + '</tbody></table></div>';
     } else if(peopleTab === 'groups'){
       html += `<h2 style="font-size:24px;font-weight:700;margin:0 0 12px;">Student Groups</h2><div style="max-width:720px;line-height:1.7;color:var(--text-dim);font-size:15px;"><p>Groups split a class into smaller teams for projects or study circles. Each group can have its own modules, pages and announcements that only its members can see.</p><p>Create a group set, then either add groups yourself and move students in, or let the system split students evenly. You can also let students sign themselves up.</p></div>` + (staff ? '' : '<p class="cv-hint">Your teacher has not created any groups yet.</p>');
     } else html += '<div id="gs-box"></div>';
@@ -3301,6 +3325,7 @@ async function renderPeople(){
     host.querySelectorAll('.cv-tabs button').forEach(b => b.addEventListener('click', () => { peopleTab = b.dataset.t; draw(); }));
     const s = host.querySelector('#pp-search'); if(s) s.addEventListener('input', e => { q = e.target.value.trim().toLowerCase(); const pos = e.target.selectionStart; draw(); const n = host.querySelector('#pp-search'); n.focus(); n.setSelectionRange(pos,pos); });
     const r = host.querySelector('#pp-role'); if(r){ r.value = role; r.addEventListener('change', e => { role = e.target.value; draw(); }); }
+    host.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); peopleRemoveMenu(b, b.dataset.rm, b.dataset.name, d); }));
     const gs = host.querySelector('#pp-gs'); if(gs) gs.addEventListener('click', async () => { try{ const set = await createGroupSetDialog(d.members.filter(p => p.courseRole === 'student')); if(set){ peopleTab = set.id; renderPeople(); } }catch(err){ showToast(err.message || 'Could not create (run SQL step 13)'); } });
     const box = host.querySelector('#gs-box'); if(box) renderGroupSet(box, d.sets.find(x => x.id === peopleTab), d).catch(err => { box.innerHTML = `<div class="cv-empty"><p>${esc(err.message || 'Could not load group')}</p></div>`; });
   };
