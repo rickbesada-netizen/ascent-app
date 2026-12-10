@@ -255,7 +255,8 @@ async function play(req, url) {
 
 /* ---------- protected relay: shows YOUR OWN website inside Ascent with right-click / new-tab blocked ----------
    Ascent gives out a signed ticket only for websites on the director's "My websites" list. */
-const RELAY_SCRIPT = `(function(){var stop=function(e){e.preventDefault();e.stopPropagation();return false;};
+const RELAY_SCRIPT = `(function(){var fk=function(){var w={closed:false,opener:window,close:function(){w.closed=true;},focus:function(){},blur:function(){},postMessage:function(){},document:{write:function(){},writeln:function(){},open:function(){},close:function(){}},location:{href:"about:blank",assign:function(){},replace:function(){}}};w.window=w;w.self=w;return w;};try{window.open=function(){return fk();};}catch(x){}
+var stop=function(e){e.preventDefault();e.stopPropagation();return false;};
 ["contextmenu","dragstart"].forEach(function(t){document.addEventListener(t,stop,true);});
 document.addEventListener("auxclick",stop,true);
 function nav(u){var R=window.__R;location.href=R.o+"/relay?pid="+R.pid+"&exp="+R.exp+"&sig="+R.sig+"&p="+encodeURIComponent(u.pathname+u.search);}
@@ -282,7 +283,17 @@ if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||a.target==="_blank")return stop(e
 if(h.charAt(0)==="#"){e.preventDefault();var id=decodeURIComponent(h.slice(1));var t=id&&(document.getElementById(id)||document.getElementsByName(id)[0]);if(t)t.scrollIntoView();else if(!id)window.scrollTo(0,0);}
 },true);
 var s=document.createElement("style");s.textContent="*{-webkit-touch-callout:none}a,img{-webkit-user-drag:none}";document.head.appendChild(s);
-})();`;
+})();
+(function(){if(window.__ascCtl)return;window.__ascCtl=1;function med(){return [].slice.call(document.querySelectorAll('video,audio'));}window.addEventListener('message',function(e){var d=e.data;if(!d||typeof d!=='object'||!d.__ascentCtl)return;var c=d.__ascentCtl;med().forEach(function(m){try{if(c==='toggle'){if(m.paused)m.play();else m.pause();}else if(c==='play')m.play();else if(c==='pause')m.pause();else if(c==='up'){m.muted=false;m.volume=Math.min(1,Math.round((m.volume+0.1)*10)/10);}else if(c==='down'){m.volume=Math.max(0,Math.round((m.volume-0.1)*10)/10);}else if(c==='mute'){m.muted=!m.muted;}}catch(x){}});[].slice.call(document.querySelectorAll('iframe')).forEach(function(f){try{f.contentWindow.postMessage(d,'*');}catch(x){}});});})();`;
+
+// Known ad / pop-under networks. Their <script> and <iframe> tags are taken out of the page before it is shown.
+const AD_HOSTS = /(^|\.)(doubleclick\.net|googlesyndication\.com|googleadservices\.com|adservice\.google\.[a-z.]+|amazon-adsystem\.com|adnxs\.com|popads\.net|popcash\.net|propellerads\.com|propellerclick\.com|adsterra\.com|adsterratools\.com|highperformanceformat\.com|profitablegatecpm\.com|effectivegatecpm\.com|exoclick\.com|exosrv\.com|juicyads\.com|onclickads\.net|onclkds\.com|hilltopads\.net|adcash\.com|mgid\.com|taboola\.com|outbrain\.com|revcontent\.com|a-ads\.com|clickadu\.com|trafficstars\.com|tsyndicate\.com|monetag\.com|ad-maven\.com|admaven\.com|bidvertiser\.com|clickaine\.com|pushground\.com|richads\.com|galaksion\.com|adskeeper\.com|zeroredirect\d*\.com|dolohen\.com|acint\.net)$/i;
+export function stripAds(html, base) {
+  const bad = (src) => { try { return AD_HOSTS.test(new URL(src.replace(/&amp;/g, "&"), base).hostname); } catch { return false; } };
+  html = html.replace(/<script\b[^>]*\bsrc=(["']?)([^"'\s>]+)\1[^>]*>\s*<\/script>/gi, (m, q, src) => (bad(src) ? "" : m));
+  html = html.replace(/<iframe\b[^>]*\bsrc=(["']?)([^"'\s>]+)\1[^>]*>[\s\S]*?<\/iframe>/gi, (m, q, src) => (bad(src) ? "" : m));
+  return html;
+}
 
 function relaySig(u, exp) { return crypto.createHmac("sha256", process.env.REWARD_SECRET || "").update(`relay|${u}|${exp}`).digest("hex"); }
 function relayLink(origin, u, exp) { return `${origin}/relay?u=${encodeURIComponent(u)}&exp=${exp}&sig=${relaySig(u, exp)}`; }
@@ -290,6 +301,7 @@ function badHost(h) { return !h || /(^|\.)(youtube\.com|youtu\.be|googlevideo\.c
 function relayTransform(html, base, origin, exp, hide) {
   const host = new URL(base).host;
   html = html.replace(/<meta\b[^>]*http-equiv=["']?content-security-policy["']?[^>]*>/gi, "");
+  html = stripAds(html, base);
   const esc = (x) => x.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
   if (!hide) html = html.replace(/<a\b[^>]*>/gi, (tag) => tag.replace(/\bhref=(["'])(.*?)\1/i, (m, q, h) => {
     if (!h || h.startsWith("#")) return m;

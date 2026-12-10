@@ -11,6 +11,15 @@ const DROP_RES = new Set(["content-encoding", "content-length", "transfer-encodi
 let lockdown = "";
 try { lockdown = readFileSync(new URL("./lockdown-src.txt", import.meta.url), "utf8"); } catch { try { lockdown = readFileSync("netlify/functions/lockdown-src.txt", "utf8"); } catch { lockdown = ""; } }
 
+// Known ad / pop-under networks. Their <script> and <iframe> tags are taken out of the page before it is shown.
+const AD_HOSTS = /(^|\.)(doubleclick\.net|googlesyndication\.com|googleadservices\.com|adservice\.google\.[a-z.]+|amazon-adsystem\.com|adnxs\.com|popads\.net|popcash\.net|propellerads\.com|propellerclick\.com|adsterra\.com|adsterratools\.com|highperformanceformat\.com|profitablegatecpm\.com|effectivegatecpm\.com|exoclick\.com|exosrv\.com|juicyads\.com|onclickads\.net|onclkds\.com|hilltopads\.net|adcash\.com|mgid\.com|taboola\.com|outbrain\.com|revcontent\.com|a-ads\.com|clickadu\.com|trafficstars\.com|tsyndicate\.com|monetag\.com|ad-maven\.com|admaven\.com|bidvertiser\.com|clickaine\.com|pushground\.com|richads\.com|galaksion\.com|adskeeper\.com|zeroredirect\d*\.com|dolohen\.com|acint\.net)$/i;
+export function stripAds(html, base) {
+  const bad = (src) => { try { return AD_HOSTS.test(new URL(src.replace(/&amp;/g, "&"), base).hostname); } catch { return false; } };
+  html = html.replace(/<script\b[^>]*\bsrc=(["']?)([^"'\s>]+)\1[^>]*>\s*<\/script>/gi, (m, q, src) => (bad(src) ? "" : m));
+  html = html.replace(/<iframe\b[^>]*\bsrc=(["']?)([^"'\s>]+)\1[^>]*>[\s\S]*?<\/iframe>/gi, (m, q, src) => (bad(src) ? "" : m));
+  return html;
+}
+
 const cache = new Map();
 async function upstreamFromTricks(id) {   // the website address you pasted in Tricks Stream for this page (Embed pages > Use the mirror)
   const k = id || "";
@@ -77,6 +86,7 @@ async function handle(req) {
   let body = rewriteText(await r.text(), up, mirrorOrigin);
   if (/^text\/html/i.test(ct)) {
     body = body.replace(/<meta\b[^>]*http-equiv=["']?content-security-policy["']?[^>]*>/gi, "");
+    body = stripAds(body, mirrorOrigin + url.pathname);
     const ce = cache.get(pageId || "") || {};
     const hd = ce.hide || [];
     const tag = (ce.trust ? '<script>window.__trust=1;</script>' : "") + (hd.length ? '<script>window.__hide=' + JSON.stringify(hd).replace(/</g, "\\u003c") + ';</script>' : "") + '<script src="/__lockdown.js"></script>';
