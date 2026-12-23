@@ -1,5 +1,6 @@
 {
   "name": "Self-Development School",
   "appId": "com.selfdevelopmentschool.app",
-  "url": "https://selfdevelopmentschool.netlify.app"
+  "url": "https://selfdevelopmentschool.netlify.app",
+  "adblock": true
 }

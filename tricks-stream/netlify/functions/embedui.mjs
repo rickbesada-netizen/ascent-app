@@ -2,7 +2,7 @@
 // Served by /embed/{id}. Runs on the Tricks Stream site, inside Ascent (or inside the editor preview).
 export function embedPage(cfg, relaySrc, edit, title) {
   const data = JSON.stringify({ cfg, src: relaySrc, edit: !!edit }).replace(/</g, "\\u003c");
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>${String(title || "Page").replace(/[<>&"]/g, "")}</title><style>${CSS}</style></head><body><div id="stage"></div><script>var D=${data};${JS}</script></body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>${String(title || "Page").replace(/[<>&"]/g, "")}</title><style>${CSS}</style></head><body><div id="stage"></div><script>var D=${data};${JS}</script><script>${CTL}</script></body></html>`;
 }
 const CSS = `html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:Inter,system-ui,sans-serif}
 #stage{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;background:#000}
@@ -109,3 +109,5 @@ window.addEventListener('message',function(e){if(e.origin!==location.origin||!e.
 document.addEventListener('contextmenu',function(e){e.preventDefault();},true);
 draw();
 })();`;
+// passes Ascent's play/pause/volume buttons on to the page inside this embed
+const CTL = "(function(){if(window.__ascCtl)return;window.__ascCtl=1;function med(){return [].slice.call(document.querySelectorAll('video,audio'));}window.addEventListener('message',function(e){var d=e.data;if(!d||typeof d!=='object'||!d.__ascentCtl)return;var c=d.__ascentCtl;med().forEach(function(m){try{if(c==='toggle'){if(m.paused)m.play();else m.pause();}else if(c==='play')m.play();else if(c==='pause')m.pause();else if(c==='up'){m.muted=false;m.volume=Math.min(1,Math.round((m.volume+0.1)*10)/10);}else if(c==='down'){m.volume=Math.max(0,Math.round((m.volume-0.1)*10)/10);}else if(c==='mute'){m.muted=!m.muted;}}catch(x){}});[].slice.call(document.querySelectorAll('iframe')).forEach(function(f){try{f.contentWindow.postMessage(d,'*');}catch(x){}});});})();";
