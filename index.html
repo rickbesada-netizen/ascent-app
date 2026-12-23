@@ -1239,9 +1239,27 @@ async function fetchProfile(uid){
   const r = rows[0];
   return { uid: r.id, email: r.email, displayName: r.display_name, role: r.role, approved: r.approved };
 }
+/* Year levels (SQL step 25). A level is saved with the school year it was for, and moves up one each year after:
+   Year 6 in 2026 shows as Year 7 in 2027. -1 = adult / not at school (never moves), 0 = Prep/Kindy. */
+let yearLevelsReady = true;
+function yearAt(p, y){
+  const lv = p.year_level ?? p.yearLevel, base = p.year_set_in ?? p.yearSetIn;
+  if(lv === null || lv === undefined || lv === '') return null;
+  if(lv < 0) return -1;
+  return lv + (y - (base || y));
+}
+function yearLabel(v){ return v === null ? '–' : v < 0 ? 'Adult' : v === 0 ? 'Prep/Kindy' : v > 12 ? 'Finished school' : 'Year ' + v; }
+function schoolYearNow(){ const d = new Date(); return d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear(); }   // from December, show the coming school year
+async function profilesWithYears(query){
+  if(yearLevelsReady){
+    try{ return await pgFetch(query.replace('select=', 'select=year_level,year_set_in,')); }
+    catch(e){ if(/year_level|year_set_in|schema cache|column/i.test(e.message || '')) yearLevelsReady = false; else throw e; }
+  }
+  return pgFetch(query);
+}
 async function listProfiles(){
-  const rows = await pgFetch('/profiles?select=id,email,display_name,role,approved');
-  return (rows || []).map(r => ({ uid: r.id, email: r.email, displayName: r.display_name, role: r.role, approved: r.approved }));
+  const rows = await profilesWithYears('/profiles?select=id,email,display_name,role,approved');
+  return (rows || []).map(r => ({ uid: r.id, email: r.email, displayName: r.display_name, role: r.role, approved: r.approved, yearLevel: r.year_level ?? null, yearSetIn: r.year_set_in ?? null }));
 }
 async function getProgress(uid){
   const rows = await pgFetch('/progress?uid=eq.' + uid + '&select=*');
@@ -2223,23 +2241,52 @@ async function renderRolesPanel(){
   const panel = document.getElementById('roles-panel');
   if(!panel) return;
   if(session.role !== 'director'){ panel.innerHTML = ''; return; }
-  const people = (await pgFetch('/profiles?approved=eq.true&select=id,email,display_name,role&order=display_name.asc')) || [];
+  const people = (await profilesWithYears('/profiles?approved=eq.true&select=id,email,display_name,role&order=display_name.asc')) || [];
+  if(!panel._yr) panel._yr = schoolYearNow();
+  const yr = panel._yr, now = new Date().getFullYear();
+  const yearOpts = (cur) => { const v = cur === null ? '' : String(Math.min(cur, 13));
+    return [['', '–'], ['-1', 'Adult'], ['0', 'Prep/Kindy']].concat(Array.from({ length: 12 }, (_, i) => [String(i + 1), 'Year ' + (i + 1)])).concat(cur > 12 ? [['13', 'Finished school']] : [])
+      .map(([val, lab]) => `<option value="${val}" ${val === v ? 'selected' : ''}>${lab}</option>`).join(''); };
+  const levelsPresent = [...new Set(people.map(p => yearAt(p, yr)).filter(v => v !== null))].sort((a,b) => a - b);
   const rank = { director:0, teacher:1, student:2 };
   people.sort((a,b) => (rank[a.role] ?? 3) - (rank[b.role] ?? 3) || (a.display_name||'').localeCompare(b.display_name||''));
   panel.innerHTML = `<div class="course-card"><h3>Accounts and roles</h3>
     <p style="font-size:12.5px;margin:0 0 8px;">Change what each person can do. Teachers can run classes. Directors can do everything, including changing these roles.</p>
+    ${yearLevelsReady ? `<p style="font-size:12.5px;margin:0 0 8px;">Year levels move up by themselves each school year. Set a level once, and change it only for someone repeating or skipping a year.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px;align-items:center;">
+      <label style="font-size:12.5px;">School year <select id="roles-yr">${[now - 1, now, now + 1, now + 2].map(y => `<option value="${y}" ${y === yr ? 'selected' : ''}>${y}</option>`).join('')}</select></label>
+      <label style="font-size:12.5px;">Show <select id="roles-yf"><option value="all">Everyone</option><option value="none">No year level set</option>${levelsPresent.map(v => `<option value="${v}">${yearLabel(v)}</option>`).join('')}</select></label>
+    </div>` : `<p style="font-size:12.5px;margin:0 0 8px;color:var(--text-dim);">To give students year levels (Year 6, Year 7...), run SQL step 25 in Supabase.</p>`}
     <input id="roles-search" placeholder="Search by name or email" style="width:100%;margin:0 0 8px;padding:8px;border:1px solid var(--line,#ccc);border-radius:4px;">
     <div id="roles-list">` + people.map(p => {
       const me = p.id === session.uid;
-      return `<div class="pending-req-row roles-row" data-q="${esc((p.display_name||'') + ' ' + p.email).toLowerCase()}"><span>${esc(p.display_name||p.email)} <span style="color:var(--text-dim);font-size:12px;">${esc(p.email)}</span>${me?' <span class="member-tag approved">you</span>':''}</span>
+      const lv = yearAt(p, yr);
+      return `<div class="pending-req-row roles-row" data-y="${lv === null ? 'none' : lv}" data-q="${esc((p.display_name||'') + ' ' + p.email).toLowerCase()}"><span>${esc(p.display_name||p.email)} <span style="color:var(--text-dim);font-size:12px;">${esc(p.email)}</span>${me?' <span class="member-tag approved">you</span>':''}</span>
+        <span style="display:inline-flex;gap:6px;">${yearLevelsReady ? `<select class="year-select" data-uid="${p.id}" data-name="${esc(p.display_name||p.email)}" aria-label="Year level for ${esc(p.display_name||p.email)} in ${yr}">${yearOpts(lv)}</select>` : ''}
         <select class="role-select" data-uid="${p.id}" data-name="${esc(p.display_name||p.email)}" data-was="${p.role}" ${me?'disabled title="You cannot change your own role"':''}>
           ${['student','teacher','director'].map(r => `<option value="${r}" ${r===p.role?'selected':''}>${r[0].toUpperCase()+r.slice(1)}</option>`).join('')}
-        </select></div>`;
+        </select></span></div>`;
     }).join('') + `</div></div>`;
-  document.getElementById('roles-search').addEventListener('input', e => {
-    const q = e.target.value.trim().toLowerCase();
-    panel.querySelectorAll('.roles-row').forEach(r => { r.style.display = r.dataset.q.includes(q) ? '' : 'none'; });
-  });
+  const filter = () => {
+    const q = document.getElementById('roles-search').value.trim().toLowerCase();
+    const yf = (document.getElementById('roles-yf') || {}).value || 'all';
+    panel.querySelectorAll('.roles-row').forEach(r => { r.style.display = r.dataset.q.includes(q) && (yf === 'all' || r.dataset.y === yf) ? '' : 'none'; });
+  };
+  document.getElementById('roles-search').addEventListener('input', filter);
+  const yfEl = document.getElementById('roles-yf'); if(yfEl) yfEl.addEventListener('change', filter);
+  const yrEl = document.getElementById('roles-yr'); if(yrEl) yrEl.addEventListener('change', () => { panel._yr = Number(yrEl.value); renderRolesPanel(); });
+  panel.querySelectorAll('.year-select').forEach(sel => sel.addEventListener('change', async () => {
+    const v = sel.value === '' ? null : Number(sel.value);
+    sel.disabled = true;
+    try{
+      const body = v === null ? { year_level: null, year_set_in: null } : { year_level: v, year_set_in: v < 0 ? null : yr };
+      const res = await pgFetch('/profiles?id=eq.' + sel.dataset.uid, { method:'PATCH', headers:{'Prefer':'return=representation'}, body: JSON.stringify(body) });
+      if(!res || !res.length) throw new Error('not saved');
+      sel.closest('.roles-row').dataset.y = v === null ? 'none' : String(v);
+      showToast(v === null ? `Cleared ${sel.dataset.name}'s year level` : `${sel.dataset.name}: ${yearLabel(v)} in ${yr}` + (v > 0 && v < 12 ? ` (Year ${v + 1} in ${yr + 1})` : ''));
+    }catch(e){ showToast('Could not save the year level. Run SQL step 25 in Supabase if you have not yet.'); renderRolesPanel(); return; }
+    sel.disabled = false;
+  }));
   panel.querySelectorAll('.role-select').forEach(sel => sel.addEventListener('change', async () => {
     const to = sel.value, was = sel.dataset.was;
     if(to === 'director' && !confirm(sel.dataset.name + ' will become a director with full control, including over your account roles. Continue?')){ sel.value = was; return; }
@@ -3308,16 +3355,18 @@ async function renderPeople(){
   if(!d) return;
   d.reload = async (tab) => { if(tab) peopleTab = tab; renderPeople(); };
   const isDir = session.role === 'director';
+  const syr = schoolYearNow(); let yfil = 'all';
+  const showYr = staff && yearLevelsReady;
   let q = '', role = 'all';
   const draw = () => {
     if(peopleTab !== 'everyone' && peopleTab !== 'groups' && !d.sets.find(s => s.id === peopleTab)) peopleTab = 'everyone';
     let html = `<div class="cv-head"><h1 class="cv-title">People</h1></div>${courseContextBanner()}
       <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--border);margin-bottom:20px;"><div class="cv-tabs" style="border:none;margin:0;flex-wrap:wrap;"><button data-t="everyone" class="${peopleTab==='everyone'?'on':''}">Everyone</button>${d.sets.length ? d.sets.map(s => `<button data-t="${s.id}" class="${peopleTab===s.id?'on':''}">${esc(s.name)}</button>`).join('') : `<button data-t="groups" class="${peopleTab==='groups'?'on':''}">Groups</button>`}</div>${staff ? `<button class="cv-btn primary" id="pp-gs" style="margin-bottom:8px;">${icon('plus','sm')} Group Set</button>` : ''}</div>`;
     if(peopleTab === 'everyone'){
-      html += `<div class="cv-tool"><input class="cv-input search" id="pp-search" placeholder="Search people" value="${esc(q)}"><select class="cv-select" id="pp-role"><option value="all">All Roles</option><option value="student">Student</option><option value="teacher">Teacher</option><option value="director">Director</option></select></div>`;
-      const list = d.members.filter(p => (role === 'all' || p.courseRole === role) && (!q || (p.displayName + ' ' + p.email).toLowerCase().includes(q))).sort((a,b) => a.displayName.localeCompare(b.displayName));
-      html += `<div class="cv-wrap"><table class="cv-table"><thead><tr><th>Name</th>${staff ? '<th>Login ID</th>' : ''}<th>Section</th><th>Role</th>${staff ? '<th>Last Activity</th><th class="num">Points</th>' : ''}${isDir ? '<th></th>' : ''}</tr></thead><tbody>` +
-        (list.length ? list.map(p => { const pr = d.prog.find(x => x.uid === p.uid); return `<tr><td><span style="display:inline-flex;align-items:center;gap:10px;"><span style="width:30px;height:30px;border-radius:50%;background:#EEF0FF;color:#4338CA;font-weight:700;font-size:12px;display:inline-flex;align-items:center;justify-content:center;">${esc(initials(p.displayName))}</span><a>${esc(p.displayName)}</a></span></td>${staff ? `<td class="muted">${esc(p.email)}</td>` : ''}<td class="muted">${esc((d.secs[p.uid] || []).join(', '))}</td><td>${esc(p.courseRole === 'student' ? 'Student' : p.courseRole === 'director' ? 'Director' : 'Teacher')}</td>${staff ? `<td class="muted">${pr && pr.last_active_date ? esc(fmtDate(pr.last_active_date)) : '–'}</td><td class="num">${pr ? pr.points : '–'}</td>` : ''}${isDir ? `<td style="text-align:right;">${p.role !== 'director' && p.uid !== session.uid ? `<button class="cv-btn" data-rm="${esc(p.uid)}" data-name="${esc(p.displayName)}" title="Remove ${esc(p.displayName)}" aria-label="Remove ${esc(p.displayName)}">Remove</button>` : ''}</td>` : ''}</tr>`; }).join('') : '<tr><td colspan="7" class="muted" style="text-align:center;padding:24px;">No one matches.</td></tr>') + '</tbody></table></div>';
+      html += `<div class="cv-tool"><input class="cv-input search" id="pp-search" placeholder="Search people" value="${esc(q)}"><select class="cv-select" id="pp-role"><option value="all">All Roles</option><option value="student">Student</option><option value="teacher">Teacher</option><option value="director">Director</option></select>${showYr ? `<select class="cv-select" id="pp-year"><option value="all">All Year Levels</option><option value="none">No year level</option>${[...new Set(d.members.map(p => yearAt(p, syr)).filter(v => v !== null))].sort((a,b) => a - b).map(v => `<option value="${v}">${yearLabel(v)}</option>`).join('')}</select>` : ''}</div>`;
+      const list = d.members.filter(p => (role === 'all' || p.courseRole === role) && (yfil === 'all' || String(yearAt(p, syr) ?? 'none') === yfil) && (!q || (p.displayName + ' ' + p.email).toLowerCase().includes(q))).sort((a,b) => a.displayName.localeCompare(b.displayName));
+      html += `<div class="cv-wrap"><table class="cv-table"><thead><tr><th>Name</th>${staff ? '<th>Login ID</th>' : ''}<th>Section</th>${showYr ? `<th>Year (${syr})</th>` : ''}<th>Role</th>${staff ? '<th>Last Activity</th><th class="num">Points</th>' : ''}${isDir ? '<th></th>' : ''}</tr></thead><tbody>` +
+        (list.length ? list.map(p => { const pr = d.prog.find(x => x.uid === p.uid); return `<tr><td><span style="display:inline-flex;align-items:center;gap:10px;"><span style="width:30px;height:30px;border-radius:50%;background:#EEF0FF;color:#4338CA;font-weight:700;font-size:12px;display:inline-flex;align-items:center;justify-content:center;">${esc(initials(p.displayName))}</span><a>${esc(p.displayName)}</a></span></td>${staff ? `<td class="muted">${esc(p.email)}</td>` : ''}<td class="muted">${esc((d.secs[p.uid] || []).join(', '))}</td>${showYr ? `<td>${esc(yearLabel(yearAt(p, syr)))}</td>` : ''}<td>${esc(p.courseRole === 'student' ? 'Student' : p.courseRole === 'director' ? 'Director' : 'Teacher')}</td>${staff ? `<td class="muted">${pr && pr.last_active_date ? esc(fmtDate(pr.last_active_date)) : '–'}</td><td class="num">${pr ? pr.points : '–'}</td>` : ''}${isDir ? `<td style="text-align:right;">${p.role !== 'director' && p.uid !== session.uid ? `<button class="cv-btn" data-rm="${esc(p.uid)}" data-name="${esc(p.displayName)}" title="Remove ${esc(p.displayName)}" aria-label="Remove ${esc(p.displayName)}">Remove</button>` : ''}</td>` : ''}</tr>`; }).join('') : '<tr><td colspan="7" class="muted" style="text-align:center;padding:24px;">No one matches.</td></tr>') + '</tbody></table></div>';
     } else if(peopleTab === 'groups'){
       html += `<h2 style="font-size:24px;font-weight:700;margin:0 0 12px;">Student Groups</h2><div style="max-width:720px;line-height:1.7;color:var(--text-dim);font-size:15px;"><p>Groups split a class into smaller teams for projects or study circles. Each group can have its own modules, pages and announcements that only its members can see.</p><p>Create a group set, then either add groups yourself and move students in, or let the system split students evenly. You can also let students sign themselves up.</p></div>` + (staff ? '' : '<p class="cv-hint">Your teacher has not created any groups yet.</p>');
     } else html += '<div id="gs-box"></div>';
@@ -3325,6 +3374,7 @@ async function renderPeople(){
     host.querySelectorAll('.cv-tabs button').forEach(b => b.addEventListener('click', () => { peopleTab = b.dataset.t; draw(); }));
     const s = host.querySelector('#pp-search'); if(s) s.addEventListener('input', e => { q = e.target.value.trim().toLowerCase(); const pos = e.target.selectionStart; draw(); const n = host.querySelector('#pp-search'); n.focus(); n.setSelectionRange(pos,pos); });
     const r = host.querySelector('#pp-role'); if(r){ r.value = role; r.addEventListener('change', e => { role = e.target.value; draw(); }); }
+    const yfe = host.querySelector('#pp-year'); if(yfe){ yfe.value = yfil; yfe.addEventListener('change', e => { yfil = e.target.value; draw(); }); }
     host.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); peopleRemoveMenu(b, b.dataset.rm, b.dataset.name, d); }));
     const gs = host.querySelector('#pp-gs'); if(gs) gs.addEventListener('click', async () => { try{ const set = await createGroupSetDialog(d.members.filter(p => p.courseRole === 'student')); if(set){ peopleTab = set.id; renderPeople(); } }catch(err){ showToast(err.message || 'Could not create (run SQL step 13)'); } });
     const box = host.querySelector('#gs-box'); if(box) renderGroupSet(box, d.sets.find(x => x.id === peopleTab), d).catch(err => { box.innerHTML = `<div class="cv-empty"><p>${esc(err.message || 'Could not load group')}</p></div>`; });
