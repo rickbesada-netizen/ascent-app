@@ -2247,7 +2247,8 @@ async function renderRolesPanel(){
   const yearOpts = (cur) => { const v = cur === null ? '' : String(Math.min(cur, 13));
     return [['', '–'], ['-1', 'Adult'], ['0', 'Prep/Kindy']].concat(Array.from({ length: 12 }, (_, i) => [String(i + 1), 'Year ' + (i + 1)])).concat(cur > 12 ? [['13', 'Finished school']] : [])
       .map(([val, lab]) => `<option value="${val}" ${val === v ? 'selected' : ''}>${lab}</option>`).join(''); };
-  const levelsPresent = [...new Set(people.map(p => yearAt(p, yr)).filter(v => v !== null))].sort((a,b) => a - b);
+  const roster = yearLevelsReady ? await listRoster() : [];
+  const levelsPresent = [...new Set(people.map(p => yearAt(p, yr)).concat(roster.map(p => yearAt(p, yr))).filter(v => v !== null))].sort((a,b) => a - b);
   const rank = { director:0, teacher:1, student:2 };
   people.sort((a,b) => (rank[a.role] ?? 3) - (rank[b.role] ?? 3) || (a.display_name||'').localeCompare(b.display_name||''));
   panel.innerHTML = `<div class="course-card"><h3>Accounts and roles</h3>
@@ -2266,7 +2267,9 @@ async function renderRolesPanel(){
         <select class="role-select" data-uid="${p.id}" data-name="${esc(p.display_name||p.email)}" data-was="${p.role}" ${me?'disabled title="You cannot change your own role"':''}>
           ${['student','teacher','director'].map(r => `<option value="${r}" ${r===p.role?'selected':''}>${r[0].toUpperCase()+r.slice(1)}</option>`).join('')}
         </select></span></div>`;
-    }).join('') + `</div></div>`;
+    }).join('') + roster.map(p => { const lv = yearAt(p, yr);
+      return `<div class="pending-req-row roles-row" data-y="${lv === null ? 'none' : lv}" data-q="${esc(p.displayName).toLowerCase()}"><span>${esc(p.displayName)} <span class="member-tag">No account yet</span></span>
+        <span style="display:inline-flex;gap:6px;"><select class="year-select" data-roster="1" data-uid="${p.uid}" data-name="${esc(p.displayName)}" aria-label="Year level for ${esc(p.displayName)} in ${yr}">${yearOpts(lv)}</select><select disabled><option>Student</option></select></span></div>`; }).join('') + `</div></div>`;
   const filter = () => {
     const q = document.getElementById('roles-search').value.trim().toLowerCase();
     const yf = (document.getElementById('roles-yf') || {}).value || 'all';
@@ -2280,7 +2283,7 @@ async function renderRolesPanel(){
     sel.disabled = true;
     try{
       const body = v === null ? { year_level: null, year_set_in: null } : { year_level: v, year_set_in: v < 0 ? null : yr };
-      const res = await pgFetch('/profiles?id=eq.' + sel.dataset.uid, { method:'PATCH', headers:{'Prefer':'return=representation'}, body: JSON.stringify(body) });
+      const res = await pgFetch((sel.dataset.roster ? '/roster_students?id=eq.' : '/profiles?id=eq.') + sel.dataset.uid, { method:'PATCH', headers:{'Prefer':'return=representation'}, body: JSON.stringify(body) });
       if(!res || !res.length) throw new Error('not saved');
       sel.closest('.roles-row').dataset.y = v === null ? 'none' : String(v);
       showToast(v === null ? `Cleared ${sel.dataset.name}'s year level` : `${sel.dataset.name}: ${yearLabel(v)} in ${yr}` + (v > 0 && v < 12 ? ` (Year ${v + 1} in ${yr + 1})` : ''));
@@ -2623,6 +2626,32 @@ function askForm({title, fields, ok}){
 
 /* ---- Pop-up menu ---- */
 function closePop(){ const p = document.getElementById('cv-pop'); if(p) p.remove(); }
+/* Director only: a class-list student (no account yet) */
+function rosterMenu(anchor, id, name, d){
+  if(session.role !== 'director') return;
+  popMenu(anchor, [
+    { label: 'Rename', fn: async () => {
+      const v = await askForm({ title: 'Rename ' + name, ok: 'Save', fields: [{ id: 'f', label: 'First name', value: name.split(' ')[0] }, { id: 'l', label: 'Last name', value: name.split(' ').slice(1).join(' ') }] });
+      if(!v || !(v.f.trim() || v.l.trim())) return;
+      try{ await pgFetch('/roster_students?id=eq.' + id, { method: 'PATCH', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify({ first_name: v.f.trim() || v.l.trim(), last_name: v.f.trim() ? v.l.trim() : '' }) }); d.reload(); }
+      catch(e){ showToast(e.message || 'Could not rename'); }
+    }},
+    { label: 'Link to their account', fn: async () => {
+      const dir = (await listProfiles()).filter(p => p.role === 'student').sort((a, b) => (a.displayName || '').localeCompare(b.displayName || ''));
+      if(!dir.length){ showToast('No student accounts to link to yet'); return; }
+      const v = await askForm({ title: 'Link ' + name + ' to an account', ok: 'Link', fields: [{ id: 'a', label: 'Their account', type: 'select', options: dir.map(p => ({ value: p.uid, label: (p.displayName || p.email) + ' (' + p.email + ')' })), hint: 'Their attendance and points move onto this account, and the class-list entry goes away.' }] });
+      if(!v || !v.a) return;
+      try{ const r = await pgFetch('/rpc/link_roster_student', { method: 'POST', body: JSON.stringify({ roster: id, account: v.a }) }); showToast(`Linked. Moved ${r && r.attendance || 0} attendance and ${r && r.points || 0} points records.`); d.reload(); }
+      catch(e){ showToast(e.message || 'Could not link'); }
+    }},
+    '-',
+    { label: 'Remove from class list', danger: true, fn: async () => {
+      if(!confirm(`Remove ${name} from the class list? Their attendance and points are erased. This cannot be undone.`)) return;
+      try{ await pgFetch('/roster_students?id=eq.' + id, { method: 'DELETE', headers: { 'Prefer': 'return=minimal' } }); showToast(name + ' was removed'); d.reload(); }
+      catch(e){ showToast(e.message || 'Could not remove'); }
+    }}
+  ]);
+}
 /* Director only: take someone out of this course, or remove their account from the whole school. */
 function peopleRemoveMenu(anchor, uid, name, d){
   if(session.role !== 'director') return;
@@ -3157,12 +3186,43 @@ async function openTopic(topic){
 /* ===========================================================
    MEMBERS HELPERS
 =========================================================== */
+/* Class-list students (SQL step 26): added by name before they have an account. They count as students for
+   People, Attendance, Points and Grades. Only teachers and directors can see them. */
+let rosterReady = true;
+async function listRoster(key){
+  if(!rosterReady || !isStaff()) return [];
+  try{
+    const rows = await pgFetch(`/roster_students?linked_uid=is.null${key ? '&course_key=eq.' + encodeURIComponent(key) : ''}&select=*&order=first_name.asc,last_name.asc`) || [];
+    return rows.map(r => ({ uid: r.id, email: '', displayName: (r.first_name + ' ' + (r.last_name || '')).trim(), role: 'student', courseRole: 'student', approved: true,
+      yearLevel: r.year_level ?? null, yearSetIn: r.year_set_in ?? null, roster: true, courseKey: r.course_key }));
+  }catch(e){ if(/roster_students|schema cache|does not exist|relation/i.test(e.message || '')) rosterReady = false; return []; }
+}
 async function courseMembers(){
-  const dir = await listProfiles();
-  if(!activeCourseId) return dir.map(p => ({ ...p, courseRole: p.role }));
+  const [dir, roster] = await Promise.all([listProfiles(), listRoster(courseKey())]);
+  if(!activeCourseId) return dir.map(p => ({ ...p, courseRole: p.role })).concat(roster);
   const rows = await pgFetch(`/course_memberships?course_id=eq.${activeCourseId}&approved=eq.true&select=uid,role`) || [];
   const m = new Map(rows.map(r => [r.uid, r.role]));
-  return dir.filter(p => m.has(p.uid) || p.role === 'director').map(p => ({ ...p, courseRole: p.role === 'director' ? 'director' : m.get(p.uid) }));
+  return dir.filter(p => m.has(p.uid) || p.role === 'director').map(p => ({ ...p, courseRole: p.role === 'director' ? 'director' : m.get(p.uid) })).concat(roster);
+}
+/* Director: add students by pasting names, one per line ("First Last", or First and Last separated by a tab). */
+async function addRosterStudentsDialog(onDone){
+  const yr = schoolYearNow();
+  const v = await askForm({ title: 'Add students', ok: 'Add students', fields: [
+    { id: 'names', label: 'Names, one per line', type: 'textarea', placeholder: 'Daniel Ghaly\nDavid Sidhom\n...', hint: 'You can paste straight from a spreadsheet (First and Last columns). They can make an account later.' },
+    { id: 'yl', label: 'Year level in ' + yr + ' (you can change each one later)', type: 'select', options: [{ value: '', label: 'Not set' }, { value: '-1', label: 'Adult' }, { value: '0', label: 'Prep/Kindy' }].concat(Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: 'Year ' + (i + 1) }))) }
+  ] });
+  if(!v) return;
+  const rows = v.names.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
+    .filter(l => !/^first\s*(\t|\s)+last$/i.test(l))                      // skip a pasted header row
+    .map(l => { const parts = l.includes('\t') ? l.split('\t').map(x => x.trim()) : l.split(/\s+/); return { first: parts[0] || '', last: parts.slice(1).join(' ').trim() }; })
+    .filter(n => n.first || n.last)
+    .map(n => ({ course_key: courseKey(), first_name: n.first || n.last, last_name: n.first ? n.last : '',
+      year_level: v.yl === '' ? null : Number(v.yl), year_set_in: v.yl === '' || Number(v.yl) < 0 ? null : yr }));
+  if(!rows.length){ showToast('No names to add'); return; }
+  try{
+    await pgFetch('/roster_students', { method: 'POST', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify(rows) });
+    rosterReady = true; showToast(`Added ${rows.length} student${rows.length === 1 ? '' : 's'}`); if(onDone) onDone();
+  }catch(e){ showToast(/roster_students|schema cache|does not exist|relation/i.test(e.message || '') ? 'Run SQL step 26 in Supabase first' : (e.message || 'Could not add students')); }
 }
 function downloadCSV(name, rows){
   const csv = rows.map(r => r.map(c => '"' + String(c == null ? '' : c).replace(/"/g,'""') + '"').join(',')).join('\n');
@@ -3361,12 +3421,12 @@ async function renderPeople(){
   const draw = () => {
     if(peopleTab !== 'everyone' && peopleTab !== 'groups' && !d.sets.find(s => s.id === peopleTab)) peopleTab = 'everyone';
     let html = `<div class="cv-head"><h1 class="cv-title">People</h1></div>${courseContextBanner()}
-      <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--border);margin-bottom:20px;"><div class="cv-tabs" style="border:none;margin:0;flex-wrap:wrap;"><button data-t="everyone" class="${peopleTab==='everyone'?'on':''}">Everyone</button>${d.sets.length ? d.sets.map(s => `<button data-t="${s.id}" class="${peopleTab===s.id?'on':''}">${esc(s.name)}</button>`).join('') : `<button data-t="groups" class="${peopleTab==='groups'?'on':''}">Groups</button>`}</div>${staff ? `<button class="cv-btn primary" id="pp-gs" style="margin-bottom:8px;">${icon('plus','sm')} Group Set</button>` : ''}</div>`;
+      <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--border);margin-bottom:20px;"><div class="cv-tabs" style="border:none;margin:0;flex-wrap:wrap;"><button data-t="everyone" class="${peopleTab==='everyone'?'on':''}">Everyone</button>${d.sets.length ? d.sets.map(s => `<button data-t="${s.id}" class="${peopleTab===s.id?'on':''}">${esc(s.name)}</button>`).join('') : `<button data-t="groups" class="${peopleTab==='groups'?'on':''}">Groups</button>`}</div>${isDir ? `<button class="cv-btn" id="pp-add" style="margin-bottom:8px;">${icon('plus','sm')} Add students</button> ` : ''}${staff ? `<button class="cv-btn primary" id="pp-gs" style="margin-bottom:8px;">${icon('plus','sm')} Group Set</button>` : ''}</div>`;
     if(peopleTab === 'everyone'){
       html += `<div class="cv-tool"><input class="cv-input search" id="pp-search" placeholder="Search people" value="${esc(q)}"><select class="cv-select" id="pp-role"><option value="all">All Roles</option><option value="student">Student</option><option value="teacher">Teacher</option><option value="director">Director</option></select>${showYr ? `<select class="cv-select" id="pp-year"><option value="all">All Year Levels</option><option value="none">No year level</option>${[...new Set(d.members.map(p => yearAt(p, syr)).filter(v => v !== null))].sort((a,b) => a - b).map(v => `<option value="${v}">${yearLabel(v)}</option>`).join('')}</select>` : ''}</div>`;
       const list = d.members.filter(p => (role === 'all' || p.courseRole === role) && (yfil === 'all' || String(yearAt(p, syr) ?? 'none') === yfil) && (!q || (p.displayName + ' ' + p.email).toLowerCase().includes(q))).sort((a,b) => a.displayName.localeCompare(b.displayName));
       html += `<div class="cv-wrap"><table class="cv-table"><thead><tr><th>Name</th>${staff ? '<th>Login ID</th>' : ''}<th>Section</th>${showYr ? `<th>Year (${syr})</th>` : ''}<th>Role</th>${staff ? '<th>Last Activity</th><th class="num">Points</th>' : ''}${isDir ? '<th></th>' : ''}</tr></thead><tbody>` +
-        (list.length ? list.map(p => { const pr = d.prog.find(x => x.uid === p.uid); return `<tr><td><span style="display:inline-flex;align-items:center;gap:10px;"><span style="width:30px;height:30px;border-radius:50%;background:#EEF0FF;color:#4338CA;font-weight:700;font-size:12px;display:inline-flex;align-items:center;justify-content:center;">${esc(initials(p.displayName))}</span><a>${esc(p.displayName)}</a></span></td>${staff ? `<td class="muted">${esc(p.email)}</td>` : ''}<td class="muted">${esc((d.secs[p.uid] || []).join(', '))}</td>${showYr ? `<td>${esc(yearLabel(yearAt(p, syr)))}</td>` : ''}<td>${esc(p.courseRole === 'student' ? 'Student' : p.courseRole === 'director' ? 'Director' : 'Teacher')}</td>${staff ? `<td class="muted">${pr && pr.last_active_date ? esc(fmtDate(pr.last_active_date)) : '–'}</td><td class="num">${pr ? pr.points : '–'}</td>` : ''}${isDir ? `<td style="text-align:right;">${p.role !== 'director' && p.uid !== session.uid ? `<button class="cv-btn" data-rm="${esc(p.uid)}" data-name="${esc(p.displayName)}" title="Remove ${esc(p.displayName)}" aria-label="Remove ${esc(p.displayName)}">Remove</button>` : ''}</td>` : ''}</tr>`; }).join('') : '<tr><td colspan="7" class="muted" style="text-align:center;padding:24px;">No one matches.</td></tr>') + '</tbody></table></div>';
+        (list.length ? list.map(p => { const pr = d.prog.find(x => x.uid === p.uid); return `<tr><td><span style="display:inline-flex;align-items:center;gap:10px;"><span style="width:30px;height:30px;border-radius:50%;background:#EEF0FF;color:#4338CA;font-weight:700;font-size:12px;display:inline-flex;align-items:center;justify-content:center;">${esc(initials(p.displayName))}</span><a>${esc(p.displayName)}</a></span></td>${staff ? `<td class="muted">${p.roster ? '<span class="member-tag">No account yet</span>' : esc(p.email)}</td>` : ''}<td class="muted">${esc((d.secs[p.uid] || []).join(', '))}</td>${showYr ? `<td>${esc(yearLabel(yearAt(p, syr)))}</td>` : ''}<td>${esc(p.courseRole === 'student' ? 'Student' : p.courseRole === 'director' ? 'Director' : 'Teacher')}</td>${staff ? `<td class="muted">${pr && pr.last_active_date ? esc(fmtDate(pr.last_active_date)) : '–'}</td><td class="num">${pr ? pr.points : '–'}</td>` : ''}${isDir ? `<td style="text-align:right;">${p.role !== 'director' && p.uid !== session.uid ? `<button class="cv-btn" data-rm="${esc(p.uid)}" data-roster="${p.roster ? 1 : ''}" data-name="${esc(p.displayName)}" title="Remove ${esc(p.displayName)}" aria-label="Remove ${esc(p.displayName)}">Remove</button>` : ''}</td>` : ''}</tr>`; }).join('') : '<tr><td colspan="7" class="muted" style="text-align:center;padding:24px;">No one matches.</td></tr>') + '</tbody></table></div>';
     } else if(peopleTab === 'groups'){
       html += `<h2 style="font-size:24px;font-weight:700;margin:0 0 12px;">Student Groups</h2><div style="max-width:720px;line-height:1.7;color:var(--text-dim);font-size:15px;"><p>Groups split a class into smaller teams for projects or study circles. Each group can have its own modules, pages and announcements that only its members can see.</p><p>Create a group set, then either add groups yourself and move students in, or let the system split students evenly. You can also let students sign themselves up.</p></div>` + (staff ? '' : '<p class="cv-hint">Your teacher has not created any groups yet.</p>');
     } else html += '<div id="gs-box"></div>';
@@ -3375,7 +3435,8 @@ async function renderPeople(){
     const s = host.querySelector('#pp-search'); if(s) s.addEventListener('input', e => { q = e.target.value.trim().toLowerCase(); const pos = e.target.selectionStart; draw(); const n = host.querySelector('#pp-search'); n.focus(); n.setSelectionRange(pos,pos); });
     const r = host.querySelector('#pp-role'); if(r){ r.value = role; r.addEventListener('change', e => { role = e.target.value; draw(); }); }
     const yfe = host.querySelector('#pp-year'); if(yfe){ yfe.value = yfil; yfe.addEventListener('change', e => { yfil = e.target.value; draw(); }); }
-    host.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); peopleRemoveMenu(b, b.dataset.rm, b.dataset.name, d); }));
+    host.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); if(b.dataset.roster) rosterMenu(b, b.dataset.rm, b.dataset.name, d); else peopleRemoveMenu(b, b.dataset.rm, b.dataset.name, d); }));
+    const addB = host.querySelector('#pp-add'); if(addB) addB.addEventListener('click', () => addRosterStudentsDialog(() => d.reload()));
     const gs = host.querySelector('#pp-gs'); if(gs) gs.addEventListener('click', async () => { try{ const set = await createGroupSetDialog(d.members.filter(p => p.courseRole === 'student')); if(set){ peopleTab = set.id; renderPeople(); } }catch(err){ showToast(err.message || 'Could not create (run SQL step 13)'); } });
     const box = host.querySelector('#gs-box'); if(box) renderGroupSet(box, d.sets.find(x => x.id === peopleTab), d).catch(err => { box.innerHTML = `<div class="cv-empty"><p>${esc(err.message || 'Could not load group')}</p></div>`; });
   };
