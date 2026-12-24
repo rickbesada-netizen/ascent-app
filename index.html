@@ -832,6 +832,34 @@
   .hm-ev:hover strong{text-decoration:underline;color:#00627A;}
   #view-dashboard .climb-card{background:#fff;border:1px solid var(--border);border-radius:3px;box-shadow:none;margin:0;}
   #view-dashboard .go-btn{background:#00748F;border-radius:4px;}
+
+  /* photos */
+  .av{all:unset;box-sizing:border-box;position:relative;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#E6F3F6;color:#00627A;font-weight:700;font-size:12px;overflow:hidden;flex-shrink:0;}
+  button.av{cursor:pointer;}
+  button.av:hover::after{content:"📷";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);font-size:12px;}
+  button.av:focus-visible{outline:2px solid #00748F;outline-offset:2px;}
+  .av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .2s;}
+  .av img.on{opacity:1;}
+  .pa-card .av{font-size:20px;}
+  /* invite banner on the login screen */
+  .invite-banner{background:#E6F3F6;border:1px solid #9FD0DC;border-left:5px solid #00748F;border-radius:4px;padding:10px 12px;font-size:13px;line-height:1.5;margin-bottom:14px;}
+  /* parent home */
+  body.parent-mode .sidebar,body.parent-mode .gnav > button:not(#g-account),body.parent-mode #burger{display:none !important;}
+  .pa-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;margin-top:16px;}
+  .pa-head{display:flex;gap:14px;align-items:center;padding:14px;}
+  .pa-head h2{margin:0;font-size:18px;}
+  .pa-stats{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--border);border-bottom:1px solid var(--border);}
+  .pa-stats div{text-align:center;padding:10px 4px;border-right:1px solid #E6E8EB;}
+  .pa-stats div:last-child{border-right:none;}
+  .pa-stats strong{display:block;font-size:18px;}
+  .pa-stats span{font-size:12px;color:#61676D;}
+  .pa-row{display:flex;justify-content:space-between;padding:7px 12px;border-bottom:1px solid #E6E8EB;font-size:13px;}
+  .pa-row .pos{color:#2E8540;font-weight:700;} .pa-row .neg{color:#C0392B;font-weight:700;}
+
+  .roles-group{margin:14px 0 4px;padding:6px 10px;background:#F6F7F8;border:1px solid var(--border);border-radius:3px;font-weight:700;font-size:13px;color:#1E1E1E;}
+  .roles-group:first-child{margin-top:0;}
+  .cc-year{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:#3E4449;margin:0 0 10px;}
+  .cc-year select{padding:5px 8px;border:1px solid var(--border);border-radius:4px;font:inherit;}
 </style>
 </head>
 <body>
@@ -1171,9 +1199,9 @@
         <label style="margin-top:10px;display:block;">Description (optional)</label><input type="text" id="course-desc">
         <div style="margin-top:10px;"><button class="go-btn small" id="course-create">Create course</button></div>
       </div>
+      <div id="courses-list"></div>
       <div id="teacher-approvals-panel"></div>
       <div id="roles-panel"></div>
-      <div id="courses-list"></div>
     </section>
 
     <section class="view" id="view-assignments">
@@ -1402,7 +1430,12 @@ function yearAt(p, y){
 }
 function yearLabel(v){ return v === null ? '–' : v < 0 ? 'Adult' : v === 0 ? 'Prep/Kindy' : v > 12 ? 'Finished school' : 'Year ' + v; }
 function schoolYearNow(){ const d = new Date(); return d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear(); }   // from December, show the coming school year
+let photosReady = true;
 async function profilesWithYears(query){
+  if(yearLevelsReady && photosReady){
+    try{ return await pgFetch(query.replace('select=', 'select=year_level,year_set_in,photo_path,')); }
+    catch(e){ if(/photo_path/i.test(e.message || '')) photosReady = false; else if(!/year_level|year_set_in|schema cache|column/i.test(e.message || '')) throw e; }
+  }
   if(yearLevelsReady){
     try{ return await pgFetch(query.replace('select=', 'select=year_level,year_set_in,')); }
     catch(e){ if(/year_level|year_set_in|schema cache|column/i.test(e.message || '')) yearLevelsReady = false; else throw e; }
@@ -1411,7 +1444,7 @@ async function profilesWithYears(query){
 }
 async function listProfiles(){
   const rows = await profilesWithYears('/profiles?select=id,email,display_name,role,approved');
-  return (rows || []).map(r => ({ uid: r.id, email: r.email, displayName: r.display_name, role: r.role, approved: r.approved, yearLevel: r.year_level ?? null, yearSetIn: r.year_set_in ?? null }));
+  return (rows || []).map(r => ({ uid: r.id, email: r.email, displayName: r.display_name, role: r.role, approved: r.approved, yearLevel: r.year_level ?? null, yearSetIn: r.year_set_in ?? null, photoPath: r.photo_path || null }));
 }
 async function getProgress(uid){
   const rows = await pgFetch('/progress?uid=eq.' + uid + '&select=*');
@@ -1676,6 +1709,18 @@ async function activateSession(tokenData){
 }
 
 async function enterApp(){
+  await claimPendingInvite();
+  if(session.role === 'parent'){
+    document.getElementById('pending-screen').style.display = 'none';
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app').classList.add('show');
+    document.body.classList.add('parent-mode'); document.body.classList.remove('staff');
+    document.getElementById('side-name').textContent = session.displayName;
+    document.getElementById('side-role').textContent = 'parent';
+    await renderParentHome();
+    return;
+  }
+  document.body.classList.remove('parent-mode');
   if((session.role === 'teacher' || session.role === 'student') && session.approved === false){
     document.getElementById('pending-msg').textContent = session.role === 'teacher' ? 'Your teacher account has been created, but a director needs to approve it before you get full access.' : 'Your account has been created. Your teacher or the school director needs to admit you before you can enter.';
     document.getElementById('login-screen').style.display = 'none';
@@ -2452,7 +2497,7 @@ async function renderRolesPanel(){
   const levelsPresent = [...new Set(people.map(p => yearAt(p, yr)).concat(roster.map(p => yearAt(p, yr))).filter(v => v !== null))].sort((a,b) => a - b);
   const rank = { director:0, teacher:1, student:2 };
   people.sort((a,b) => (rank[a.role] ?? 3) - (rank[b.role] ?? 3) || (a.display_name||'').localeCompare(b.display_name||''));
-  panel.innerHTML = `<div class="course-card"><h3>Accounts and roles</h3>
+  panel.innerHTML = `<div class="course-card"><h3>Students, roles and year levels</h3>
     <p style="font-size:12.5px;margin:0 0 8px;">Change what each person can do. Teachers can run classes. Directors can do everything, including changing these roles.</p>
     ${yearLevelsReady ? `<p style="font-size:12.5px;margin:0 0 8px;">Year levels move up by themselves each school year. Set a level once, and change it only for someone repeating or skipping a year.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px;align-items:center;">
@@ -2471,10 +2516,25 @@ async function renderRolesPanel(){
     }).join('') + roster.map(p => { const lv = yearAt(p, yr);
       return `<div class="pending-req-row roles-row" data-y="${lv === null ? 'none' : lv}" data-q="${esc(p.displayName).toLowerCase()}"><span>${esc(p.displayName)} <span class="member-tag">No account yet</span></span>
         <span style="display:inline-flex;gap:6px;"><select class="year-select" data-roster="1" data-uid="${p.uid}" data-name="${esc(p.displayName)}" aria-label="Year level for ${esc(p.displayName)} in ${yr}">${yearOpts(lv)}</select><select disabled><option>Student</option></select></span></div>`; }).join('') + `</div></div>`;
+  (function groupByYear(){
+    const list = document.getElementById('roles-list'); if(!list || !yearLevelsReady) return;
+    const rows = [...list.querySelectorAll('.roles-row')];
+    const key = r => r.dataset.y === 'none' ? 999 : Number(r.dataset.y) < 0 ? 998 : Number(r.dataset.y);
+    rows.sort((a, b) => key(a) - key(b) || a.dataset.q.localeCompare(b.dataset.q));
+    let last = null;
+    rows.forEach(r => {
+      const k = key(r);
+      if(k !== last){ const h = document.createElement('div'); h.className = 'roles-group'; h.dataset.g = String(k);
+        h.textContent = k === 999 ? 'No year level set' : k === 998 ? 'Adults' : yearLabel(k); list.appendChild(h); last = k; }
+      r.dataset.g = String(k); list.appendChild(r);
+    });
+    list.querySelectorAll('.roles-group').forEach(h => { const n = rows.filter(r => r.dataset.g === h.dataset.g).length; h.textContent += ` (${n})`; });
+  })();
   const filter = () => {
     const q = document.getElementById('roles-search').value.trim().toLowerCase();
     const yf = (document.getElementById('roles-yf') || {}).value || 'all';
     panel.querySelectorAll('.roles-row').forEach(r => { r.style.display = r.dataset.q.includes(q) && (yf === 'all' || r.dataset.y === yf) ? '' : 'none'; });
+    panel.querySelectorAll('.roles-group').forEach(h => { h.style.display = [...panel.querySelectorAll(`.roles-row[data-g="${h.dataset.g}"]`)].some(r => r.style.display !== 'none') ? '' : 'none'; });
   };
   document.getElementById('roles-search').addEventListener('input', filter);
   const yfEl = document.getElementById('roles-yf'); if(yfEl) yfEl.addEventListener('change', filter);
@@ -2487,6 +2547,7 @@ async function renderRolesPanel(){
       const res = await pgFetch((sel.dataset.roster ? '/roster_students?id=eq.' : '/profiles?id=eq.') + sel.dataset.uid, { method:'PATCH', headers:{'Prefer':'return=representation'}, body: JSON.stringify(body) });
       if(!res || !res.length) throw new Error('not saved');
       sel.closest('.roles-row').dataset.y = v === null ? 'none' : String(v);
+      if(!sel.dataset.roster) syncYearCourses();
       showToast(v === null ? `Cleared ${sel.dataset.name}'s year level` : `${sel.dataset.name}: ${yearLabel(v)} in ${yr}` + (v > 0 && v < 12 ? ` (Year ${v + 1} in ${yr + 1})` : ''));
     }catch(e){ showToast('Could not save the year level. Run SQL step 25 in Supabase if you have not yet.'); renderRolesPanel(); return; }
     sel.disabled = false;
@@ -2507,6 +2568,7 @@ async function renderRolesPanel(){
 
 async function renderCoursesView(){
   const isDirector = session.role === 'director';
+  syncYearCourses();
   document.getElementById('new-course-form').style.display = isDirector ? 'block' : 'none';
 
   const approvalsPanel = document.getElementById('teacher-approvals-panel');
@@ -2558,7 +2620,26 @@ async function renderCoursesView(){
       statusHtml = '<span class="member-tag none">Not a member</span>';
       actionHtml = `<button class="go-btn small ghost request-join-btn">Request to join</button>`;
     }
-    card.innerHTML = `<h3>${c.name}</h3><p>${c.description || ''}</p><div class="course-card-footer">${statusHtml}${actionHtml}</div><div class="manage-panel" style="display:none;"></div>`;
+    const yrCourse = isDirector && yearCoursesReady && ('year_level' in c);
+    const lvl = c.year_level ?? null;
+    if('year_level' in c) courseYearCache.set(c.id, lvl);
+    const yearPick = yrCourse ? `<label class="cc-year">Students in this course <select class="cc-year-sel" data-id="${c.id}" data-name="${esc(c.name)}">
+        <option value="" ${lvl === null ? 'selected' : ''}>Added by hand</option>
+        ${[0].concat(Array.from({ length: 12 }, (_, i) => i + 1)).map(v => `<option value="${v}" ${lvl === v ? 'selected' : ''}>Every ${esc(yearLabel(v))} student (automatic)</option>`).join('')}
+      </select></label>` : (lvl !== null ? `<span class="member-tag">${esc(yearLabel(lvl))} course</span>` : '');
+    card.innerHTML = `<h3>${esc(c.name)}</h3><p>${esc(c.description || '')}</p>${yearPick}<div class="course-card-footer">${statusHtml}${actionHtml}</div><div class="manage-panel" style="display:none;"></div>`;
+    const ysel = card.querySelector('.cc-year-sel');
+    if(ysel) ysel.addEventListener('change', async () => {
+      const v = ysel.value === '' ? null : Number(ysel.value);
+      ysel.disabled = true;
+      try{
+        const r = await pgFetch(`/courses?id=eq.${c.id}`, { method:'PATCH', headers:{ 'Prefer':'return=representation' }, body: JSON.stringify({ year_level: v }) });
+        if(!r || !r.length) throw new Error('not saved');
+        courseYearCache.set(c.id, v); const res = await syncYearCourses();
+        showToast(v === null ? `${c.name}: students are added by hand` : `${c.name} now holds every ${yearLabel(v)} student${res && res.added ? ` (${res.added} added)` : ''}. They move to the next year's course each year.`);
+      }catch(e){ showToast(/year_level|schema cache|column/i.test(e.message || '') ? 'Run SQL step 28 in Supabase first' : 'Could not save'); }
+      ysel.disabled = false;
+    });
     const enterBtn = card.querySelector('.enter-course-btn');
     if(enterBtn) enterBtn.addEventListener('click', () => switchCourseContext(c.id, c.name));
     const reqBtn = card.querySelector('.request-join-btn');
@@ -2837,6 +2918,10 @@ function rosterMenu(anchor, id, name, d){
       try{ await pgFetch('/roster_students?id=eq.' + id, { method: 'PATCH', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify({ first_name: v.f.trim() || v.l.trim(), last_name: v.f.trim() ? v.l.trim() : '' }) }); d.reload(); }
       catch(e){ showToast(e.message || 'Could not rename'); }
     }},
+    { label: 'Copy student invite link', fn: () => { const p = (d.members || []).find(m => m.uid === id); copyInvite(p && p.inviteCode, 'Student'); } },
+    { label: 'Copy parent invite link', fn: () => { const p = (d.members || []).find(m => m.uid === id); copyInvite(p && p.parentCode, 'Parent'); } },
+    { label: 'Change photo', fn: () => changePhoto(id, true, name, () => d.reload()) },
+    '-',
     { label: 'Link to their account', fn: async () => {
       const dir = (await listProfiles()).filter(p => p.role === 'student').sort((a, b) => (a.displayName || '').localeCompare(b.displayName || ''));
       if(!dir.length){ showToast('No student accounts to link to yet'); return; }
@@ -3387,6 +3472,141 @@ async function openTopic(topic){
 /* ===========================================================
    MEMBERS HELPERS
 =========================================================== */
+/* ===== Student photos (SQL step 27): private, shown to staff, the student and their parents ===== */
+const avatarUrlCache = new Map();
+async function avatarUrl(path){
+  if(avatarUrlCache.has(path)) return avatarUrlCache.get(path);
+  const pr = (async () => {
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/avatars/${path}`, { method:'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + session.access_token, 'Content-Type':'application/json' }, body: JSON.stringify({ expiresIn: 3600 }) });
+    const d = await res.json().catch(() => ({}));
+    if(!res.ok || !d.signedURL) throw new Error('no photo');
+    return SUPABASE_URL + '/storage/v1' + d.signedURL;
+  })();
+  avatarUrlCache.set(path, pr); pr.catch(() => avatarUrlCache.delete(path));
+  return pr;
+}
+function avatarHtml(p, size, editable){
+  const sz = size || 30;
+  const inner = `<span class="av-ini">${esc(initials(p.displayName))}</span>${p.photoPath ? `<img alt="" data-avatar="${esc(p.photoPath)}">` : ''}`;
+  return editable
+    ? `<button type="button" class="av" style="width:${sz}px;height:${sz}px;" data-photo="${esc(p.uid)}" data-roster="${p.roster ? 1 : ''}" data-name="${esc(p.displayName)}" title="Change ${esc(p.displayName)}'s photo" aria-label="Change ${esc(p.displayName)}'s photo">${inner}</button>`
+    : `<span class="av" style="width:${sz}px;height:${sz}px;">${inner}</span>`;
+}
+function hydrateAvatars(root){
+  (root || document).querySelectorAll('img[data-avatar]:not([src])').forEach(img => {
+    avatarUrl(img.dataset.avatar).then(u => { img.src = u; img.onload = () => img.classList.add('on'); }).catch(() => img.remove());
+  });
+}
+function pickAndResizePhoto(){
+  return new Promise(resolve => {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+    inp.onchange = () => {
+      const f = inp.files && inp.files[0]; if(!f) return resolve(null);
+      const img = new Image(); const url = URL.createObjectURL(f);
+      img.onload = () => {
+        const side = Math.min(img.naturalWidth, img.naturalHeight), out = 320;          // centre square, 320px
+        const c = document.createElement('canvas'); c.width = c.height = out;
+        c.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, out, out);
+        URL.revokeObjectURL(url); c.toBlob(b => resolve(b), 'image/jpeg', 0.86);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); showToast('That file is not a photo'); resolve(null); };
+      img.src = url;
+    };
+    inp.click();
+  });
+}
+async function changePhoto(id, isRoster, name, onDone){
+  if(!isStaff()) return;
+  const blob = await pickAndResizePhoto(); if(!blob) return;
+  const path = `${id}-${Date.now()}.jpg`;
+  try{
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/avatars/${path}`, { method:'PUT',
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + session.access_token, 'Content-Type': 'image/jpeg', 'x-upsert': 'true' }, body: blob });
+    if(!res.ok) throw new Error(await res.text().catch(() => 'upload failed'));
+    const rows = await pgFetch((isRoster ? '/roster_students?id=eq.' : '/profiles?id=eq.') + id, { method:'PATCH', headers:{ 'Prefer':'return=representation' }, body: JSON.stringify({ photo_path: path }) });
+    if(!rows || !rows.length) throw new Error('not saved');
+    showToast(name + "'s photo was updated"); if(onDone) onDone();
+  }catch(e){ showToast(/bucket|avatars|photo_path|schema cache|policy|row-level/i.test(e.message || '') ? 'Photos are not set up yet (run SQL step 27 in Supabase)' : 'Could not save the photo'); }
+}
+
+/* ===== Invite links (SQL step 27) ===== */
+const INVITE_KEY = 'ascent-invite';
+function inviteLink(code){ return 'https://selfdevelopmentschool.netlify.app/?invite=' + encodeURIComponent(code); }
+async function copyInvite(code, who){
+  if(!code){ showToast('Invite links are not set up yet (run SQL step 27 in Supabase)'); return; }
+  const link = inviteLink(code);
+  try{ await navigator.clipboard.writeText(link); showToast(`${who} invite link copied. Send it by email or message.`); }
+  catch(e){ prompt(`Copy this ${who.toLowerCase()} invite link:`, link); }
+}
+function pendingInvite(){ try{ return localStorage.getItem(INVITE_KEY); }catch(e){ return null; } }
+function clearInvite(){ try{ localStorage.removeItem(INVITE_KEY); }catch(e){} }
+async function showInviteBanner(){
+  const code = pendingInvite(); if(!code) return;
+  let info = null;
+  try{ const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/invite_info`, { method:'POST', headers:{ 'apikey': SUPABASE_KEY, 'Content-Type':'application/json' }, body: JSON.stringify({ code }) }); info = await r.json(); }catch(e){}
+  const card = document.querySelector('#login-screen .login-card'); if(!card) return;
+  let b = document.getElementById('invite-banner');
+  if(!b){ b = document.createElement('div'); b.id = 'invite-banner'; b.className = 'invite-banner'; card.insertBefore(b, card.querySelector('.tabs')); }
+  if(!info || !info.kind){ b.innerHTML = '<strong>This invite link is not valid.</strong> Ask your teacher for a new one.'; clearInvite(); return; }
+  if(info.used){ b.innerHTML = '<strong>This invite has already been used.</strong> Just log in, or ask your teacher for a new one.'; return; }
+  b.innerHTML = info.kind === 'parent'
+    ? `<strong>You're invited as ${esc(info.name)}'s parent.</strong> Sign up with your own email (or log in) and you'll be linked to ${esc(info.name)} automatically.`
+    : `<strong>Welcome, ${esc(info.name)}!</strong> Sign up with your email (or log in) and your account will be joined to your name in class automatically.`;
+  const su = document.getElementById('tab-signup'); if(su) su.click();
+}
+async function claimPendingInvite(){
+  const code = pendingInvite(); if(!code || !session) return;
+  try{
+    const r = await pgFetch('/rpc/claim_invite', { method:'POST', body: JSON.stringify({ code }) });
+    clearInvite();
+    const p = await fetchProfile(session.uid);
+    if(p){ session.role = p.role; session.approved = p.approved; setPersonal('session', session); }
+    if(r && r.kind === 'parent') showToast(`You're now linked to ${r.name}`);
+    else if(r && !r.already) showToast(`Welcome ${r.name}! Your account is joined to your class.`);
+  }catch(e){
+    clearInvite();
+    showToast(/claim_invite|schema cache/i.test(e.message || '') ? 'Invites are not set up yet. Ask your teacher.' : (e.message || 'Could not use the invite'));
+  }
+}
+(function readInviteFromUrl(){
+  try{
+    const u = new URL(location.href); const code = u.searchParams.get('invite');
+    if(code){ localStorage.setItem(INVITE_KEY, code); u.searchParams.delete('invite'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); }
+  }catch(e){}
+  if(pendingInvite()) setTimeout(() => { if(!session) showInviteBanner(); }, 400);
+})();
+
+/* ===== Parent home: only their own children ===== */
+async function renderParentHome(){
+  const main = document.querySelector('main');
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  let v = document.getElementById('view-parent');
+  if(!v){ v = document.createElement('section'); v.className = 'view'; v.id = 'view-parent'; main.appendChild(v); }
+  v.classList.add('active');
+  v.innerHTML = '<div class="cv-empty"><p>Loading…</p></div>';
+  try{
+    const kids = await pgFetch('/rpc/my_children', { method:'POST', body:'{}' }) || [];
+    if(!kids.length){ v.innerHTML = '<h1 class="page-title">Your children</h1><p class="page-sub">No children are linked to this account yet. Ask the school for a parent invite link.</p>'; return; }
+    const ids = kids.map(k => k.id).join(',');
+    const [att, awards] = await Promise.all([
+      pgFetch(`/class_attendance?uid=in.(${ids})&select=uid,status,att_date&order=att_date.desc&limit=2000`).catch(() => []),
+      pgFetch(`/point_awards?uid=in.(${ids})&select=uid,behavior,icon,value,created_at&order=created_at.desc&limit=2000`).catch(() => [])
+    ]);
+    const yr = schoolYearNow();
+    v.innerHTML = `<h1 class="page-title">Your children</h1><p class="page-sub">Points, attendance and year level, updated by the school.</p><div class="pa-grid">` + kids.map(k => {
+      const a = (att || []).filter(x => x.uid === k.id), w = (awards || []).filter(x => x.uid === k.id);
+      const count = st => a.filter(x => x.status === st).length;
+      const pts = w.reduce((t, x) => t + (Number(x.value) || 0), 0);
+      const person = { uid: k.id, displayName: k.name, photoPath: k.photo_path };
+      return `<div class="hm-box pa-card"><div class="pa-head">${avatarHtml(person, 64)}<div><h2>${esc(k.name)}</h2><div class="cv-hint">${esc(yearLabel(yearAt(k, yr)))} in ${yr}</div></div></div>
+        <div class="pa-stats"><div><strong>${pts}</strong><span>Points</span></div><div><strong>${count('present')}</strong><span>Present</span></div><div><strong>${count('late')}</strong><span>Late</span></div><div><strong>${count('absent')}</strong><span>Absent</span></div></div>
+        <div class="hm-box-h">Recent points</div>${w.slice(0, 6).map(x => `<div class="pa-row"><span>${esc(x.icon || '⭐')} ${esc(x.behavior || '')}</span><span class="${x.value < 0 ? 'neg' : 'pos'}">${x.value > 0 ? '+' : ''}${x.value}</span></div>`).join('') || '<div class="hm-empty">No points yet</div>'}</div>`;
+    }).join('') + '</div>';
+    hydrateAvatars(v);
+  }catch(e){ v.innerHTML = '<div class="cv-empty"><p>Could not load your children right now.</p></div>'; }
+}
+
 /* Class-list students (SQL step 26): added by name before they have an account. They count as students for
    People, Attendance, Points and Grades. Only teachers and directors can see them. */
 let rosterReady = true;
@@ -3395,15 +3615,28 @@ async function listRoster(key){
   try{
     const rows = await pgFetch(`/roster_students?linked_uid=is.null${key ? '&course_key=eq.' + encodeURIComponent(key) : ''}&select=*&order=first_name.asc,last_name.asc`) || [];
     return rows.map(r => ({ uid: r.id, email: '', displayName: (r.first_name + ' ' + (r.last_name || '')).trim(), role: 'student', courseRole: 'student', approved: true,
-      yearLevel: r.year_level ?? null, yearSetIn: r.year_set_in ?? null, roster: true, courseKey: r.course_key }));
+      yearLevel: r.year_level ?? null, yearSetIn: r.year_set_in ?? null, roster: true, courseKey: r.course_key,
+      photoPath: r.photo_path || null, inviteCode: r.invite_code || null, parentCode: r.parent_code || null }));
   }catch(e){ if(/roster_students|schema cache|does not exist|relation/i.test(e.message || '')) rosterReady = false; return []; }
 }
+/* Year-level courses (SQL step 28): a course set to "Year 4" holds every Year 4 student automatically. */
+let yearCoursesReady = true; const courseYearCache = new Map();
+async function courseYearLevel(courseId){
+  if(!courseId || !yearCoursesReady) return null;
+  if(courseYearCache.has(courseId)) return courseYearCache.get(courseId);
+  try{ const r = await pgFetch(`/courses?id=eq.${courseId}&select=year_level`); const v = r && r[0] && r[0].year_level != null ? r[0].year_level : null; courseYearCache.set(courseId, v); return v; }
+  catch(e){ if(/year_level|schema cache|column/i.test(e.message || '')) yearCoursesReady = false; return null; }
+}
+async function syncYearCourses(){ if(!yearCoursesReady || !isStaff()) return null; try{ return await pgFetch('/rpc/sync_year_courses', { method:'POST', body:'{}' }); }catch(e){ return null; } }
 async function courseMembers(){
   const [dir, roster] = await Promise.all([listProfiles(), listRoster(courseKey())]);
   if(!activeCourseId) return dir.map(p => ({ ...p, courseRole: p.role })).concat(roster);
   const rows = await pgFetch(`/course_memberships?course_id=eq.${activeCourseId}&approved=eq.true&select=uid,role`) || [];
   const m = new Map(rows.map(r => [r.uid, r.role]));
-  return dir.filter(p => m.has(p.uid) || p.role === 'director').map(p => ({ ...p, courseRole: p.role === 'director' ? 'director' : m.get(p.uid) })).concat(roster);
+  let extra = roster;
+  const lvl = await courseYearLevel(activeCourseId);
+  if(lvl !== null){ const yr = schoolYearNow(); const all = await listRoster(); extra = all.filter(r => yearAt(r, yr) === lvl || roster.some(x => x.uid === r.uid)); }
+  return dir.filter(p => m.has(p.uid) || p.role === 'director').map(p => ({ ...p, courseRole: p.role === 'director' ? 'director' : m.get(p.uid) })).concat(extra);
 }
 /* Director: add students by pasting names, one per line ("First Last", or First and Last separated by a tab). */
 async function addRosterStudentsDialog(onDone){
@@ -3627,7 +3860,7 @@ async function renderPeople(){
       html += `<div class="cv-tool"><input class="cv-input search" id="pp-search" placeholder="Search people" value="${esc(q)}"><select class="cv-select" id="pp-role"><option value="all">All Roles</option><option value="student">Student</option><option value="teacher">Teacher</option><option value="director">Director</option></select>${showYr ? `<select class="cv-select" id="pp-year"><option value="all">All Year Levels</option><option value="none">No year level</option>${[...new Set(d.members.map(p => yearAt(p, syr)).filter(v => v !== null))].sort((a,b) => a - b).map(v => `<option value="${v}">${yearLabel(v)}</option>`).join('')}</select>` : ''}</div>`;
       const list = d.members.filter(p => (role === 'all' || p.courseRole === role) && (yfil === 'all' || String(yearAt(p, syr) ?? 'none') === yfil) && (!q || (p.displayName + ' ' + p.email).toLowerCase().includes(q))).sort((a,b) => a.displayName.localeCompare(b.displayName));
       html += `<div class="cv-wrap"><table class="cv-table"><thead><tr><th>Name</th>${staff ? '<th>Login ID</th>' : ''}<th>Section</th>${showYr ? `<th>Year (${syr})</th>` : ''}<th>Role</th>${staff ? '<th>Last Activity</th><th class="num">Points</th>' : ''}${isDir ? '<th></th>' : ''}</tr></thead><tbody>` +
-        (list.length ? list.map(p => { const pr = d.prog.find(x => x.uid === p.uid); return `<tr><td><span style="display:inline-flex;align-items:center;gap:10px;"><span style="width:30px;height:30px;border-radius:50%;background:#E6F3F6;color:#00627A;font-weight:700;font-size:12px;display:inline-flex;align-items:center;justify-content:center;">${esc(initials(p.displayName))}</span><a>${esc(p.displayName)}</a></span></td>${staff ? `<td class="muted">${p.roster ? '<span class="member-tag">No account yet</span>' : esc(p.email)}</td>` : ''}<td class="muted">${esc((d.secs[p.uid] || []).join(', '))}</td>${showYr ? `<td>${esc(yearLabel(yearAt(p, syr)))}</td>` : ''}<td>${esc(p.courseRole === 'student' ? 'Student' : p.courseRole === 'director' ? 'Director' : 'Teacher')}</td>${staff ? `<td class="muted">${pr && pr.last_active_date ? esc(fmtDate(pr.last_active_date)) : '–'}</td><td class="num">${pr ? pr.points : '–'}</td>` : ''}${isDir ? `<td style="text-align:right;">${p.role !== 'director' && p.uid !== session.uid ? `<button class="cv-btn" data-rm="${esc(p.uid)}" data-roster="${p.roster ? 1 : ''}" data-name="${esc(p.displayName)}" title="Remove ${esc(p.displayName)}" aria-label="Remove ${esc(p.displayName)}">Remove</button>` : ''}</td>` : ''}</tr>`; }).join('') : '<tr><td colspan="7" class="muted" style="text-align:center;padding:24px;">No one matches.</td></tr>') + '</tbody></table></div>';
+        (list.length ? list.map(p => { const pr = d.prog.find(x => x.uid === p.uid); return `<tr><td><span style="display:inline-flex;align-items:center;gap:10px;">${avatarHtml(p, 30, staff && p.courseRole === 'student')}<a>${esc(p.displayName)}</a></span></td>${staff ? `<td class="muted">${p.roster ? '<span class="member-tag">No account yet</span>' : esc(p.email)}</td>` : ''}<td class="muted">${esc((d.secs[p.uid] || []).join(', '))}</td>${showYr ? `<td>${esc(yearLabel(yearAt(p, syr)))}</td>` : ''}<td>${esc(p.courseRole === 'student' ? 'Student' : p.courseRole === 'director' ? 'Director' : 'Teacher')}</td>${staff ? `<td class="muted">${pr && pr.last_active_date ? esc(fmtDate(pr.last_active_date)) : '–'}</td><td class="num">${pr ? pr.points : '–'}</td>` : ''}${isDir ? `<td style="text-align:right;">${p.role !== 'director' && p.uid !== session.uid ? `<button class="cv-btn" data-rm="${esc(p.uid)}" data-roster="${p.roster ? 1 : ''}" data-name="${esc(p.displayName)}" title="Remove ${esc(p.displayName)}" aria-label="Remove ${esc(p.displayName)}">Remove</button>` : ''}</td>` : ''}</tr>`; }).join('') : '<tr><td colspan="7" class="muted" style="text-align:center;padding:24px;">No one matches.</td></tr>') + '</tbody></table></div>';
     } else if(peopleTab === 'groups'){
       html += `<h2 style="font-size:24px;font-weight:700;margin:0 0 12px;">Student Groups</h2><div style="max-width:720px;line-height:1.7;color:var(--text-dim);font-size:15px;"><p>Groups split a class into smaller teams for projects or study circles. Each group can have its own modules, pages and announcements that only its members can see.</p><p>Create a group set, then either add groups yourself and move students in, or let the system split students evenly. You can also let students sign themselves up.</p></div>` + (staff ? '' : '<p class="cv-hint">Your teacher has not created any groups yet.</p>');
     } else html += '<div id="gs-box"></div>';
@@ -3637,6 +3870,8 @@ async function renderPeople(){
     const r = host.querySelector('#pp-role'); if(r){ r.value = role; r.addEventListener('change', e => { role = e.target.value; draw(); }); }
     const yfe = host.querySelector('#pp-year'); if(yfe){ yfe.value = yfil; yfe.addEventListener('change', e => { yfil = e.target.value; draw(); }); }
     host.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); if(b.dataset.roster) rosterMenu(b, b.dataset.rm, b.dataset.name, d); else peopleRemoveMenu(b, b.dataset.rm, b.dataset.name, d); }));
+    host.querySelectorAll('[data-photo]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); changePhoto(b.dataset.photo, !!b.dataset.roster, b.dataset.name, () => d.reload()); }));
+    hydrateAvatars(host);
     const addB = host.querySelector('#pp-add'); if(addB) addB.addEventListener('click', () => addRosterStudentsDialog(() => d.reload()));
     const gs = host.querySelector('#pp-gs'); if(gs) gs.addEventListener('click', async () => { try{ const set = await createGroupSetDialog(d.members.filter(p => p.courseRole === 'student')); if(set){ peopleTab = set.id; renderPeople(); } }catch(err){ showToast(err.message || 'Could not create (run SQL step 13)'); } });
     const box = host.querySelector('#gs-box'); if(box) renderGroupSet(box, d.sets.find(x => x.id === peopleTab), d).catch(err => { box.innerHTML = `<div class="cv-empty"><p>${esc(err.message || 'Could not load group')}</p></div>`; });
