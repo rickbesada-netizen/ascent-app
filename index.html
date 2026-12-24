@@ -2641,12 +2641,12 @@ async function renderCoursesView(){
     const m = mine.get(c.id);
     if(isDirector || (m && m.approved)) open.push({ c, role: isDirector ? 'director' : m.role }); else others.push({ c, m }); });
   const tile = (id, name, desc, tags, current) => `<div class="cl-tile ${current ? 'cur' : ''}" data-id="${id || ''}" data-name="${esc(name)}" role="button" tabindex="0" aria-label="Open ${esc(name)}">
-      <div class="cl-band" style="background:${id ? clColor(id) : '#003F4F'}"><span>${esc(name)}</span></div>
+      <div class="cl-band" style="background:${id ? clColor(id) : '#003F4F'}" aria-hidden="true"></div>
       <div class="cl-body"><div class="cl-name">${esc(name)}</div>${desc ? `<div class="cl-desc">${esc(desc)}</div>` : ''}<div class="cl-tags">${tags}</div></div>
-      ${isDirector && id ? `<button class="cl-more" data-more="${id}" title="Course settings" aria-label="Settings for ${esc(name)}">⋯</button>` : ''}
+      ${isDirector && id ? `<button class="cl-more" data-more="${id}" title="Course settings" aria-label="Settings for ${esc(name)}">⋯</button>` : ''}${isDirector && !id ? `<button class="cl-more" data-more-main="1" title="Rename" aria-label="Rename ${esc(name)}">⋯</button>` : ''}
     </div>`;
   await loadBuiltinName();
-  let html = tile('', builtinName, 'Self-Development, English and Math: the core curriculum.', '<span class="member-tag approved">Everyone</span>', !activeCourseId).replace('<div class="cl-band" style="background:#003F4F">', '<div class="cl-band" style="background:#003F4F">' + (isDirector ? '<button class="cl-more" data-more-main="1" title="Rename" aria-label="Rename the main course">⋯</button>' : ''));
+  let html = tile('', builtinName, 'Self-Development, English and Math: the core curriculum.', '<span class="member-tag approved">Everyone</span>', !activeCourseId);
   html += open.map(({ c, role }) => tile(c.id, c.name, c.description, `${c.year_level != null ? `<span class="member-tag">Every ${esc(yearLabel(c.year_level))} student</span>` : ''}${!isDirector ? `<span class="member-tag approved">${esc(role)}</span>` : ''}`, activeCourseId === c.id)).join('');
   if(isDirector) html += `<button class="cl-tile cl-new" id="cl-new" type="button"><span class="plus">+</span><span>New course</span></button>`;
   list.innerHTML = html;
@@ -2698,11 +2698,12 @@ async function newCourseDialog(){
       hint: 'Automatic: students move to the next year\'s course by themselves each school year.' } ] });
   if(!v || !v.n.trim()){ if(v) showToast('Give the course a name'); return; }
   try{
-    const rows = await pgFetch('/courses', { method: 'POST', headers: { 'Prefer': 'return=representation' }, body: JSON.stringify({ name: v.n.trim(), description: v.d.trim() || null, created_by: session.uid }) });
-    const c = rows && rows[0];
+    await pgFetch('/courses', { method: 'POST', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify({ name: v.n.trim(), description: v.d.trim() || null, created_by: session.uid }) });
+    const found = await pgFetch(`/courses?name=eq.${encodeURIComponent(v.n.trim())}&select=id,name&order=created_at.desc&limit=1`).catch(() => []);
+    const c = found && found[0];
     if(c && v.y !== ''){ try{ await pgFetch(`/courses?id=eq.${c.id}`, { method: 'PATCH', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify({ year_level: Number(v.y) }) }); await syncYearCourses(); }catch(e){ showToast('Course created. Run SQL step 28 to make it automatic.'); } }
     showToast(`Created ${v.n.trim()}`); renderCoursesView();
-  }catch(e){ showToast(e.message || 'Could not create the course'); }
+  }catch(e){ alert('The course could not be created.\n\n' + (e.message || 'Unknown error') + '\n\nSend this message to your developer.'); }
 }
 function courseMenu(anchor, c){
   popMenu(anchor, [
