@@ -834,13 +834,13 @@
   #view-dashboard .go-btn{background:#00748F;border-radius:4px;}
 
   /* photos */
-  .av{all:unset;box-sizing:border-box;position:relative;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#E6F3F6;color:#00627A;font-weight:700;font-size:12px;overflow:hidden;flex-shrink:0;}
-  button.av{cursor:pointer;}
-  button.av:hover::after{content:"📷";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);font-size:12px;}
-  button.av:focus-visible{outline:2px solid #00748F;outline-offset:2px;}
-  .av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .2s;}
-  .av img.on{opacity:1;}
-  .pa-card .av{font-size:20px;}
+  .pav{all:unset;box-sizing:border-box;position:relative;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#E6F3F6;color:#00627A;font-weight:700;font-size:12px;overflow:hidden;flex-shrink:0;}
+  button.pav{cursor:pointer;}
+  button.pav:hover::after{content:"📷";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);font-size:12px;}
+  button.pav:focus-visible{outline:2px solid #00748F;outline-offset:2px;}
+  .pav img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .2s;}
+  .pav img.on{opacity:1;}
+  .pa-card .pav{font-size:20px;}
   /* invite banner on the login screen */
   .invite-banner{background:#E6F3F6;border:1px solid #9FD0DC;border-left:5px solid #00748F;border-radius:4px;padding:10px 12px;font-size:13px;line-height:1.5;margin-bottom:14px;}
   /* parent home */
@@ -860,6 +860,32 @@
   .roles-group:first-child{margin-top:0;}
   .cc-year{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:#3E4449;margin:0 0 10px;}
   .cc-year select{padding:5px 8px;border:1px solid var(--border);border-radius:4px;font:inherit;}
+
+  /* attendance dashboard */
+  .ins-top{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin:4px 0 16px;}
+  .ins-kpi{padding:12px 14px;text-align:center;display:flex;flex-direction:column;justify-content:center;min-height:96px;}
+  .ins-kpi strong{font-size:34px;line-height:1.1;}
+  .ins-kpi span{font-size:12.5px;color:#61676D;}
+  .ins-k-h{font-size:12.5px;font-weight:700;margin-bottom:2px;}
+  .ins-gauge{width:130px;margin:0 auto;display:block;}
+  .ins-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start;}
+  @media (max-width:1000px){ .ins-grid{grid-template-columns:1fr;} }
+  .ins-side{display:flex;flex-direction:column;gap:12px;}
+  .ins-side .hm-box{max-height:300px;overflow:auto;}
+  .ins-tog{margin-left:auto;display:inline-flex;border:1px solid var(--border);border-radius:4px;overflow:hidden;}
+  .ins-tog button{all:unset;cursor:pointer;padding:3px 10px;font-size:12px;font-weight:600;}
+  .ins-tog button.on{background:#1E1E1E;color:#fff;}
+  .ins-scroll{overflow:auto;max-height:520px;}
+  .ins-table th,.ins-table td{white-space:nowrap;}
+  .ins-table td.c,.ins-table th:not(:first-child){text-align:center;}
+  .ins-table tr.tot td{font-weight:700;background:#F6F7F8;position:sticky;bottom:0;}
+  .ins-dot{display:inline-flex;width:18px;height:18px;border-radius:50%;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;}
+  .ins-dot.p{background:#2E9E4F;color:#2E9E4F;} .ins-dot.l{background:#E0A100;color:#E0A100;}
+  .ins-dot.a{background:#C0392B;} .ins-dot.e{background:#6B7280;} .ins-dot.n{color:#9CA3AF;}
+  .ins-chart{display:flex;align-items:flex-end;gap:10px;padding:18px 14px 10px;min-height:220px;overflow-x:auto;}
+  .ins-bar{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:44px;}
+  .ins-bar .b{width:30px;background:#00748F;border-radius:2px 2px 0 0;min-height:2px;}
+  .ins-bar .v{font-size:12px;font-weight:700;} .ins-bar .x{font-size:11px;color:#61676D;}
 </style>
 </head>
 <body>
@@ -3518,8 +3544,8 @@ function avatarHtml(p, size, editable){
   const sz = size || 30;
   const inner = `<span class="av-ini">${esc(initials(p.displayName))}</span>${p.photoPath ? `<img alt="" data-avatar="${esc(p.photoPath)}">` : ''}`;
   return editable
-    ? `<button type="button" class="av" style="width:${sz}px;height:${sz}px;" data-photo="${esc(p.uid)}" data-roster="${p.roster ? 1 : ''}" data-name="${esc(p.displayName)}" title="Change ${esc(p.displayName)}'s photo" aria-label="Change ${esc(p.displayName)}'s photo">${inner}</button>`
-    : `<span class="av" style="width:${sz}px;height:${sz}px;">${inner}</span>`;
+    ? `<button type="button" class="pav" style="width:${sz}px;height:${sz}px;" data-photo="${esc(p.uid)}" data-roster="${p.roster ? 1 : ''}" data-name="${esc(p.displayName)}" title="Change ${esc(p.displayName)}'s photo" aria-label="Change ${esc(p.displayName)}'s photo">${inner}</button>`
+    : `<span class="pav" style="width:${sz}px;height:${sz}px;">${inner}</span>`;
 }
 function hydrateAvatars(root){
   (root || document).querySelectorAll('img[data-avatar]:not([src])').forEach(img => {
@@ -5450,16 +5476,25 @@ function prettyDate(s){ return new Date(s + 'T12:00:00').toLocaleDateString(unde
 async function courseStudents(){ return (await courseMembers()).filter(p => p.courseRole === 'student').sort((a,b) => (a.displayName||'').localeCompare(b.displayName||'')); }
 async function loadContacts(){ const m = {}; try{ (await pgFetch('/student_contacts?select=*') || []).forEach(r => m[r.uid] = r); }catch(e){} return m; }
 
-async function sendAbsenceEmails(uids, date, subject, message){
-  const res = await fetch(`${SUPABASE_URL}/functions/v1/send-absence-email`, { method:'POST',
-    headers:{ 'Content-Type':'application/json', 'apikey': SUPABASE_KEY, 'Authorization':'Bearer ' + session.access_token },
-    body: JSON.stringify({ course_key: courseKey(), course_name: courseLabel(), date, uids, subject, message }) });
+/* Absence messages go through Tricks Stream (/absence-notify): email (Brevo, free) + SMS (Brevo credits).
+   The database (SQL step 30) gives the parent contacts; students marked "away" are skipped. */
+async function sendAbsenceEmails(uids, date, subject, message, sms){
+  const items = uids.map(uid => { const s = (window._attStudents || []).find(x => x.uid === uid); return { student: uid, name: s ? s.displayName : '' }; });
+  const res = await fetch('https://tricks-stream.netlify.app/absence-notify', { method:'POST',
+    headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + session.access_token },
+    body: JSON.stringify({ course: courseLabel(), date: prettyDate(date), items, subject, message, sms }) });
   const data = await res.json().catch(() => ({}));
-  if(res.status === 404) throw new Error('EMAIL_NOT_SET_UP');
-  if(!res.ok) throw new Error(data.error || 'Email failed');
-  return data.results || [];
+  if(!res.ok) throw new Error(data.error || 'Could not send');
+  const out = (data.results || []).map(r => ({ uid: r.student, name: r.name, status: (r.emailed.length || r.texted.length) ? 'sent' : r.skipped ? 'skipped' : r.pending.length ? 'pending' : 'failed',
+    to: r.emailed.concat(r.texted), skipped: r.skipped, pending: r.pending, failed: r.failed }));
+  out.canEmail = data.canEmail; out.canSms = data.canSms;
+  const sentRows = out.filter(x => x.status === 'sent').map(x => ({ course_key: courseKey(), att_date: date, uid: x.uid, status: 'sent' }));
+  if(sentRows.length) pgFetch('/absence_emails', { method:'POST', headers:{ 'Prefer':'return=minimal' }, body: JSON.stringify(sentRows) }).catch(() => {});
+  return out;
 }
-const DEFAULT_ABSENCE_MSG = 'Hello,\n\n{name} was marked absent from {course} on {date}.\nIf this is unexpected, please contact the school.\n\nThank you.';
+const DEFAULT_ABSENCE_MSG = 'Hi,\n\nWe missed {first} at {course} today ({date}). We hope everything is OK, and we look forward to seeing them next week!\n\nSelf-Development School';
+const DEFAULT_ABSENCE_SMS = 'Hi, we missed {first} at {course} today. Hope to see them next week! - Self-Development School';
+const DEFAULT_ABSENCE_SUBJECT = 'We missed {first} today';
 
 /* ===========================================================
    ATTENDANCE (roll call + seating chart)
@@ -5479,17 +5514,18 @@ async function renderAttendance(){
       pgFetch(`/absence_emails?course_key=eq.${courseKey()}&att_date=eq.${attDate}&select=uid,status`).catch(() => [])
     ]);
     const rec = {}; (recs || []).forEach(r => rec[r.uid] = r);
+    window._attStudents = students;
     return { students, rec, contacts, cfg, sent: new Set((sent || []).filter(x => x.status === 'sent').map(x => x.uid)) };
   }, host, 'attendance'); if(!d) return;
   const autoEmail = d.cfg.auto_absence_email !== false;
   const draw = () => {
     const counts = { present:0, late:0, absent:0, excused:0, none:0 };
     d.students.forEach(s => { const r = d.rec[s.uid]; r ? counts[r.status]++ : counts.none++; });
-    host.innerHTML = `<div class="cv-head"><h1 class="cv-title">Attendance</h1><div class="actions"><button class="cv-btn" id="at-email">✉ Email absentees</button></div></div>${courseContextBanner()}
+    host.innerHTML = `<div class="cv-head"><h1 class="cv-title">Attendance</h1><div class="actions"><button class="cv-btn" id="at-email">✉ Message absent students' parents</button></div></div>${courseContextBanner()}
       <div class="cv-tool"><button class="cv-btn icon" id="at-prev" title="Previous day">‹</button><input class="cv-input" type="date" id="at-date" value="${attDate}" style="width:auto;"><button class="cv-btn icon" id="at-next" title="Next day">›</button><button class="cv-btn" id="at-today">Today</button><strong style="margin-left:8px;">${esc(prettyDate(attDate))}</strong><span class="grow"></span>
-        <label style="display:flex;gap:6px;align-items:center;font-size:13px;"><input type="checkbox" id="at-auto" ${autoEmail ? 'checked' : ''}> Email student &amp; parents when marked absent</label></div>
+        <label style="display:flex;gap:6px;align-items:center;font-size:13px;"><input type="checkbox" id="at-auto" ${autoEmail ? 'checked' : ''}> Message parents automatically when marked absent</label></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;"><span class="chip-stat" style="color:#0B874B;">Present ${counts.present}</span><span class="chip-stat" style="color:#B45309;">Late ${counts.late}</span><span class="chip-stat" style="color:#B91C1C;">Absent ${counts.absent}</span><span class="chip-stat" style="color:#1D4ED8;">Excused ${counts.excused}</span><span class="chip-stat">Not marked ${counts.none}</span></div>
-      <div class="cv-tabs"><button data-t="roll" class="${attTab==='roll'?'on':''}">Roll Call</button><button data-t="seats" class="${attTab==='seats'?'on':''}">Seating Chart</button><button data-t="hist" class="${attTab==='hist'?'on':''}">Report</button></div><div id="at-body"></div>`;
+      <div class="cv-tabs"><button data-t="roll" class="${attTab==='roll'?'on':''}">Roll Call</button><button data-t="seats" class="${attTab==='seats'?'on':''}">Seating Chart</button><button data-t="insights" class="${attTab==='insights'?'on':''}">Dashboard</button><button data-t="hist" class="${attTab==='hist'?'on':''}">Report</button></div><div id="at-body"></div>`;
     host.querySelector('#at-prev').addEventListener('click', () => { attDate = shiftDate(attDate, -1); renderAttendance(); });
     host.querySelector('#at-next').addEventListener('click', () => { attDate = shiftDate(attDate, 1); renderAttendance(); });
     host.querySelector('#at-today').addEventListener('click', () => { attDate = todayStr(); renderAttendance(); });
@@ -5501,6 +5537,7 @@ async function renderAttendance(){
     if(!d.students.length){ body.innerHTML = emptyState('empty','No students yet', 'Students appear here once they are enrolled.'); return; }
     if(attTab === 'roll') drawRoll(body, d, draw);
     else if(attTab === 'seats') drawSeats(body, d, draw);
+    else if(attTab === 'insights') drawAttInsights(body, d);
     else drawAttReport(body, d);
   };
   d.setStatus = async (uid, status) => {
@@ -5514,24 +5551,32 @@ async function renderAttendance(){
   };
   draw();
 }
+function isAway(d, uid){ const c = d.contacts[uid]; return !!(c && c.away_until && c.away_until >= attDate); }
 async function autoEmail1(d, uid){
-  const s = d.students.find(x => x.uid === uid); const c = d.contacts[uid];
-  if(!(s && (s.email || (c && c.parent_email)))){ showToast(`${s ? s.displayName : 'Student'} has no email on file`); return; }
-  try{ const r = await sendAbsenceEmails([uid], attDate); if(r[0] && r[0].status === 'sent'){ d.sent.add(uid); showToast(`Absence email sent to ${r[0].to.join(', ')}`); } else showToast(`Email not sent: ${r[0] ? r[0].status : 'unknown'}`); }
-  catch(err){ showToast(err.message === 'EMAIL_NOT_SET_UP' ? 'Marked absent. Email service isn’t set up yet — see Settings → Integrations' : (err.message || 'Email failed')); }
+  const s = d.students.find(x => x.uid === uid);
+  if(isAway(d, uid)){ showToast(`${s ? s.displayName : 'Student'} is away until ${d.contacts[uid].away_until}, so no message was sent`); return; }
+  try{
+    const r = await sendAbsenceEmails([uid], attDate, DEFAULT_ABSENCE_SUBJECT, DEFAULT_ABSENCE_MSG, DEFAULT_ABSENCE_SMS);
+    const x = r[0];
+    if(x && x.status === 'sent'){ d.sent.add(uid); showToast(`Message sent to ${s.displayName}'s parents (${x.to.join(', ')})`); }
+    else if(x && x.status === 'pending') showToast(`Marked absent. Automatic messages aren't switched on yet, so use "Message absent students' parents"`);
+    else if(x && x.skipped) showToast(`Marked absent. No message: ${x.skipped}`);
+    else showToast('Marked absent. Message not sent' + (x && x.failed.length ? ': ' + x.failed[0] : ''));
+  }catch(err){ showToast('Marked absent. ' + (err.message || 'Message not sent')); }
 }
 function drawRoll(body, d, draw){
   body.innerHTML = `<div class="cv-tool"><button class="cv-btn" id="at-allp">✓ Mark all unmarked present</button></div>
     <div class="cv-wrap"><table class="cv-table"><thead><tr><th>Student</th><th>Status</th><th>Parent / guardian</th><th>Emailed</th></tr></thead><tbody>${d.students.map(s => { const cur = d.rec[s.uid] && d.rec[s.uid].status; const c = d.contacts[s.uid];
-      return `<tr data-uid="${s.uid}"><td><span style="display:inline-flex;align-items:center;gap:10px;">${avatarHTML(s.uid)}<strong style="font-weight:600;">${esc(s.displayName)}</strong></span></td>
+      return `<tr data-uid="${s.uid}"><td><span style="display:inline-flex;align-items:center;gap:10px;">${s.photoPath ? avatarHtml(s, 32) : avatarHTML(s.uid)}<strong style="font-weight:600;">${esc(s.displayName)}</strong>${isAway(d, s.uid) ? `<span class="member-tag" title="${esc(c && c.away_note || '')}">Away until ${esc(new Date(c.away_until + 'T12:00').toLocaleDateString(undefined, { day:'numeric', month:'short' }))}</span>` : ''}</span></td>
       <td><div class="at-seg">${Object.keys(ATT).map(k => `<button class="${k} ${cur === k ? 'on' : ''}" data-s="${k}">${ATT[k].l}</button>`).join('')}</div></td>
-      <td><a class="open pc">${c && c.parent_email ? esc((c.parent_name ? c.parent_name + ' · ' : '') + c.parent_email) : '+ Add parent email'}</a></td>
+      <td><a class="open pc">${c && (c.parent_email || c.parent_phone) ? esc([c.parent_name, c.parent_email, c.parent_phone].filter(Boolean).join(' · ')) : '+ Add parent contact'}</a></td>
       <td>${d.sent.has(s.uid) ? '<span class="vis-badge pub">Sent</span>' : '<span class="s" style="color:#9CA3AF;">—</span>'}</td></tr>`; }).join('')}</tbody></table></div>`;
   body.querySelectorAll('tr[data-uid]').forEach(tr => {
     const uid = tr.dataset.uid;
     tr.querySelectorAll('.at-seg button').forEach(b => b.addEventListener('click', () => d.setStatus(uid, b.dataset.s)));
     tr.querySelector('.pc').addEventListener('click', () => editContact(d, uid, draw));
   });
+  hydrateAvatars(body);
   body.querySelector('#at-allp').addEventListener('click', async () => {
     const todo = d.students.filter(s => !d.rec[s.uid]); if(!todo.length){ showToast('Everyone is already marked'); return; }
     try{ await pgFetch('/class_attendance?on_conflict=course_key,att_date,uid', { method:'POST', headers:{'Prefer':'resolution=merge-duplicates,return=minimal'}, body: JSON.stringify(todo.map(s => ({ course_key: courseKey(), att_date: attDate, uid: s.uid, status:'present', marked_by: session.uid }))) }); todo.forEach(s => d.rec[s.uid] = { uid:s.uid, status:'present' }); draw(); }
@@ -5540,35 +5585,108 @@ function drawRoll(body, d, draw){
 }
 async function editContact(d, uid, draw){
   const s = d.students.find(x => x.uid === uid), c = d.contacts[uid] || {};
-  const v = await askForm({ title:`Parent / guardian — ${s.displayName}`, ok:'Save', fields:[{ id:'n', label:'Parent / guardian name', value:c.parent_name || '' }, { id:'e', label:'Parent email', type:'email', value:c.parent_email || '', hint:'Absence notices go to the student and this address.' }] });
+  const v = await askForm({ title:`Parent / guardian — ${s.displayName}`, ok:'Save', fields:[
+    { id:'n', label:'Parent / guardian name', value:c.parent_name || '' },
+    { id:'e', label:'Parent email', type:'email', value:c.parent_email || '', hint:'Absence messages and announcements go here.' },
+    { id:'p', label:'Parent mobile (for SMS)', value:c.parent_phone || '', placeholder:'04xx xxx xxx' },
+    { id:'a', label:'Away until (no absence messages until then)', type:'date', value:c.away_until || '', hint:'For example, overseas for 4 weeks. Leave empty if not away.' },
+    { id:'an', label:'Away note (optional)', value:c.away_note || '', placeholder:'e.g. Overseas with family' } ] });
   if(!v) return;
-  try{ await pgFetch('/student_contacts?on_conflict=uid', { method:'POST', headers:{'Prefer':'resolution=merge-duplicates,return=minimal'}, body: JSON.stringify({ uid, parent_name: v.n.trim() || null, parent_email: v.e.trim() || null, updated_at: new Date().toISOString() }) }); d.contacts[uid] = { uid, parent_name:v.n.trim(), parent_email:v.e.trim() }; draw(); showToast('Contact saved'); }
-  catch(err){ showToast(/relation|schema|does not exist/i.test(err.message||'') ? 'Run SQL step 14 first' : (err.message || 'Could not save')); }
+  const row = { uid, parent_name: v.n.trim() || null, parent_email: v.e.trim() || null, updated_at: new Date().toISOString() };
+  const extra = { parent_phone: (v.p || '').trim() || null, away_until: v.a || null, away_note: (v.an || '').trim() || null };
+  try{
+    try{ await pgFetch('/student_contacts?on_conflict=uid', { method:'POST', headers:{'Prefer':'resolution=merge-duplicates,return=minimal'}, body: JSON.stringify({ ...row, ...extra }) }); }
+    catch(e){ if(/parent_phone|away_until|away_note|column/i.test(e.message || '')){ await pgFetch('/student_contacts?on_conflict=uid', { method:'POST', headers:{'Prefer':'resolution=merge-duplicates,return=minimal'}, body: JSON.stringify(row) }); showToast('Saved. Run SQL step 30 to also save mobile numbers and away dates.'); } else throw e; }
+    d.contacts[uid] = { ...c, ...row, ...extra }; draw();
+  }catch(err){ showToast(/relation|schema|does not exist|violates foreign key/i.test(err.message||'') ? 'Run SQL step 30 first' : (err.message || 'Could not save')); }
 }
 function openAbsenceEmailDialog(d){
   const absent = d.students.filter(s => d.rec[s.uid] && d.rec[s.uid].status === 'absent');
   if(!absent.length){ showToast('Nobody is marked absent on this day'); return; }
-  const rows = absent.map(s => { const c = d.contacts[s.uid]; const to = [s.email, c && c.parent_email].filter(Boolean); return { s, to }; });
-  openModal({ title:'Email absentees', width:640,
-    bodyHTML:`<table class="cv-table"><thead><tr><th>Student</th><th>Will be sent to</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.s.displayName)}</td><td>${r.to.length ? esc(r.to.join(', ')) : '<span style="color:#B91C1C;">No email on file</span>'}</td><td>${d.sent.has(r.s.uid) ? '<span class="vis-badge pub">Sent</span>' : ''}</td></tr>`).join('')}</tbody></table>
-      <div class="cv-field" style="margin-top:14px;"><label class="cv-label" for="ae-sub">Subject</label><input class="cv-input" id="ae-sub" value="Absence notice: {name} — {date}"></div>
-      <div class="cv-field"><label class="cv-label" for="ae-msg">Message</label><textarea class="cv-textarea" id="ae-msg" style="min-height:150px;">${esc(DEFAULT_ABSENCE_MSG)}</textarea><div class="cv-hint">{name}, {course} and {date} are filled in for each student.</div></div>`,
-    footerHTML:'<button class="cv-btn" data-close>Close</button><button class="cv-btn" id="ae-mailto">Open in my email app</button><button class="cv-btn primary" id="ae-send">Send now</button>',
+  openModal({ title:'Message parents of absent students', width:700,
+    bodyHTML:`<p class="cv-hint" style="margin-top:0;">Tick who to message. Students marked away are unticked.</p>
+      <table class="cv-table"><thead><tr><th style="width:36px;"></th><th>Student</th><th>Parent contact</th><th>Already sent</th></tr></thead><tbody>${absent.map(s => { const c = d.contacts[s.uid] || {}; const away = isAway(d, s.uid);
+        return `<tr><td><input type="checkbox" class="ae-pick" value="${s.uid}" ${away || d.sent.has(s.uid) ? '' : 'checked'}></td><td>${esc(s.displayName)}${away ? ` <span class="member-tag">Away until ${esc(c.away_until)}</span>` : ''}</td>
+        <td>${esc([c.parent_email, c.parent_phone].filter(Boolean).join(' · ')) || '<span class="cv-hint">Linked parent accounts only</span>'}</td><td>${d.sent.has(s.uid) ? '<span class="vis-badge pub">Sent</span>' : '—'}</td></tr>`; }).join('')}</tbody></table>
+      <div class="cv-field" style="margin-top:14px;"><label class="cv-label" for="ae-sub">Email subject</label><input class="cv-input" id="ae-sub" value="${esc(DEFAULT_ABSENCE_SUBJECT)}"></div>
+      <div class="cv-field"><label class="cv-label" for="ae-msg">Email message</label><textarea class="cv-textarea" id="ae-msg" style="min-height:130px;">${esc(DEFAULT_ABSENCE_MSG)}</textarea></div>
+      <div class="cv-field"><label class="cv-label" for="ae-sms">Text message (SMS)</label><textarea class="cv-textarea" id="ae-sms" style="min-height:60px;">${esc(DEFAULT_ABSENCE_SMS)}</textarea>
+        <div class="cv-hint">{first} = first name, {name} = full name, {course} and {date} are filled in for each student. Keep the text under 160 characters for a single SMS.</div></div>`,
+    footerHTML:'<button class="cv-btn" data-close>Close</button><button class="cv-btn primary" id="ae-send">Send</button>',
     onMount: r => {
       r.querySelector('#ae-send').addEventListener('click', async e => {
+        const uids = [...r.querySelectorAll('.ae-pick:checked')].map(x => x.value); if(!uids.length){ showToast('Tick at least one student'); return; }
         const btn = e.currentTarget; btn.disabled = true; btn.textContent = 'Sending…';
-        try{ const res = await sendAbsenceEmails(rows.filter(x => x.to.length).map(x => x.s.uid), attDate, r.querySelector('#ae-sub').value, r.querySelector('#ae-msg').value);
-          res.forEach(x => { if(x.status === 'sent') d.sent.add(x.uid); }); closeModal(); showToast(`${res.filter(x => x.status === 'sent').length} email(s) sent`); renderAttendance(); }
-        catch(err){ btn.disabled = false; btn.textContent = 'Send now'; showToast(err.message === 'EMAIL_NOT_SET_UP' ? 'Email service isn’t set up yet — use “Open in my email app”, or see Settings → Integrations' : err.message); }
-      });
-      r.querySelector('#ae-mailto').addEventListener('click', () => {
-        const all = [...new Set(rows.flatMap(x => x.to))]; if(!all.length){ showToast('No email addresses on file'); return; }
-        const names = rows.map(x => x.s.displayName).join(', ');
-        const msg = r.querySelector('#ae-msg').value.replaceAll('{name}', names).replaceAll('{course}', courseLabel()).replaceAll('{date}', attDate);
-        const sub = r.querySelector('#ae-sub').value.replaceAll('{name}', names).replaceAll('{date}', attDate);
-        location.href = `mailto:?bcc=${encodeURIComponent(all.join(','))}&subject=${encodeURIComponent(sub)}&body=${encodeURIComponent(msg)}`;
+        try{
+          const res = await sendAbsenceEmails(uids, attDate, r.querySelector('#ae-sub').value, r.querySelector('#ae-msg').value, r.querySelector('#ae-sms').value);
+          res.forEach(x => { if(x.status === 'sent') d.sent.add(x.uid); });
+          const pending = res.flatMap(x => x.pending || []);
+          if(pending.length && !res.canEmail){
+            const mails = pending.filter(p => p.type === 'email');
+            r.querySelector('.cv-modal-body, .modal-body') ;
+            const list = mails.map(p => `<li><a href="mailto:${encodeURIComponent(p.to)}?subject=${encodeURIComponent(p.subject)}&body=${encodeURIComponent(p.text)}">${esc(p.to)}</a></li>`).join('');
+            const sms = pending.filter(p => p.type === 'sms').map(p => `<li><a href="sms:${encodeURIComponent(p.to)}?&body=${encodeURIComponent(p.text)}">${esc(p.to)}</a></li>`).join('');
+            openModal({ title:'Send these yourself', width:560, bodyHTML:`<p>Automatic sending isn't switched on yet (Brevo). Click each one to open it in your email or messages app:</p>${list ? '<strong>Emails</strong><ul>' + list + '</ul>' : ''}${sms ? '<strong>Text messages</strong><ul>' + sms + '</ul>' : ''}`, footerHTML:'<button class="cv-btn" data-close>Done</button>' });
+          } else { closeModal(); }
+          const sentN = res.filter(x => x.status === 'sent').length, skip = res.filter(x => x.status === 'skipped');
+          showToast(`${sentN} sent` + (skip.length ? `, ${skip.length} skipped (${skip.map(x => x.name + ': ' + x.skipped).join('; ')})` : '') + (res.some(x => x.pending && x.pending.some(p => p.type === 'sms')) && res.canEmail && !res.canSms ? '. SMS not switched on yet.' : ''));
+          renderAttendance();
+        }catch(err){ btn.disabled = false; btn.textContent = 'Send'; showToast(err.message || 'Could not send'); }
       });
     } });
+}
+/* ---- attendance dashboard: kids, weekly %, weekly table/chart, long absences, away ---- */
+let attInsView = 'table';
+function drawAttInsights(body, d){
+  (async () => {
+    body.innerHTML = '<div class="cv-empty"><p>Loading…</p></div>';
+    let rows = []; try{ rows = await pgFetch(`/class_attendance?course_key=eq.${courseKey()}&select=uid,status,att_date&order=att_date.asc&limit=10000`) || []; }catch(e){}
+    const kids = d.students, ids = new Set(kids.map(k => k.uid));
+    rows = rows.filter(r => ids.has(r.uid));
+    const dates = [...new Set(rows.map(r => r.att_date))].sort();
+    const last = dates.slice(-12);
+    const at = {}; rows.forEach(r => { (at[r.uid] = at[r.uid] || {})[r.att_date] = r.status; });
+    const came = st => st === 'present' || st === 'late';
+    const perDay = last.map(dt => kids.filter(k => came((at[k.uid] || {})[dt])).length);
+    const latest = last.length ? last[last.length - 1] : null;
+    const pct = latest && kids.length ? Math.round(perDay[perDay.length - 1] / kids.length * 100) : 0;
+    const allPct = dates.length && kids.length ? Math.round(rows.filter(r => came(r.status)).length / (dates.length * kids.length) * 100) : 0;
+    const fmt = dt => new Date(dt + 'T12:00').toLocaleDateString(undefined, { day:'2-digit', month:'short' });
+    // weeks since last attended + 3+ absences in a row
+    const info = kids.map(k => {
+      const mine = at[k.uid] || {}; const attended = dates.filter(dt => came(mine[dt]));
+      const lastSeen = attended.length ? attended[attended.length - 1] : null;
+      let streak = 0; for(let i = dates.length - 1; i >= 0; i--){ const st = mine[dates[i]]; if(came(st)) break; if(st === 'absent' || st === undefined) streak++; }
+      const weeks = lastSeen ? Math.max(0, Math.floor((Date.now() - new Date(lastSeen + "T12:00")) / (7 * 864e5))) : null;
+      return { k, lastSeen, streak, weeks, away: isAway(d, k.uid), c: d.contacts[k.uid] || {} };
+    });
+    const longAbs = info.filter(x => x.streak >= 3 && !x.away).sort((a, b) => b.streak - a.streak);
+    const away = info.filter(x => x.away);
+    const gauge = p => { const a = Math.PI * (1 - p / 100), x = 60 + 50 * Math.cos(a), y = 60 - 50 * Math.sin(a);
+      return `<svg viewBox="0 0 120 70" class="ins-gauge" role="img" aria-label="${p}%"><path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="#E3E6E9" stroke-width="14"/>${p > 0 ? `<path d="M10 60 A50 50 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}" fill="none" stroke="#00748F" stroke-width="14"/>` : ''}<text x="60" y="58" text-anchor="middle" font-size="18" font-weight="700" fill="#1E1E1E">${p}%</text></svg>`; };
+    const icon = st => st === 'present' ? '<span class="ins-dot p" title="Present">●</span>' : st === 'late' ? '<span class="ins-dot l" title="Late">●</span>' : st === 'absent' ? '<span class="ins-dot a" title="Absent">✕</span>' : st === 'excused' ? '<span class="ins-dot e" title="Excused">E</span>' : '<span class="ins-dot n" title="Not marked">·</span>';
+    const max = Math.max(1, kids.length);
+    body.innerHTML = `<div class="ins-top">
+        <div class="hm-box ins-kpi"><strong>${kids.length}</strong><span># of kids</span></div>
+        <div class="hm-box ins-kpi"><div class="ins-k-h">Attendance ${latest ? 'on ' + fmt(latest) : ''}</div>${gauge(pct)}</div>
+        <div class="hm-box ins-kpi"><strong>${allPct}%</strong><span>Average over ${dates.length} class${dates.length === 1 ? '' : 'es'}</span></div>
+        <div class="hm-box ins-kpi"><strong>${longAbs.length}</strong><span>Missed 3+ in a row</span></div>
+      </div>
+      <div class="ins-grid">
+        <div class="hm-panel ins-main"><div class="hm-panel-h">Weekly attendance <span class="ins-tog"><button data-v="table" class="${attInsView === 'table' ? 'on' : ''}">Weekly table</button><button data-v="chart" class="${attInsView === 'chart' ? 'on' : ''}">Weekly chart</button></span></div>
+          ${!last.length ? '<div class="hm-empty">No attendance recorded yet. Mark the roll and this fills in.</div>' : attInsView === 'table'
+            ? `<div class="ins-scroll"><table class="cv-table ins-table"><thead><tr><th>Name</th>${last.map(dt => `<th>${fmt(dt)}</th>`).join('')}</tr></thead><tbody>${kids.map(k => `<tr><td>${esc(k.displayName)}${isAway(d, k.uid) ? ' <span class="member-tag">Away</span>' : ''}</td>${last.map(dt => `<td class="c">${icon((at[k.uid] || {})[dt])}</td>`).join('')}</tr>`).join('')}
+                <tr class="tot"><td>Total</td>${perDay.map(n => `<td class="c">${n}</td>`).join('')}</tr></tbody></table></div>`
+            : `<div class="ins-chart">${last.map((dt, i) => `<div class="ins-bar"><span class="v">${perDay[i]}</span><span class="b" style="height:${Math.round(perDay[i] / max * 160)}px"></span><span class="x">${fmt(dt)}</span></div>`).join('')}</div>`}
+        </div>
+        <div class="ins-side">
+          <div class="hm-box"><div class="hm-box-h">Long absence <span class="cv-hint" style="font-weight:400;">3+ classes in a row</span></div>${longAbs.map(x => `<div class="pa-row"><span>${esc(x.k.displayName)}</span><span class="cv-hint">${x.streak} missed${x.weeks !== null ? ` · ${x.weeks} wk${x.weeks === 1 ? '' : 's'} since last` : ' · never'}</span></div>`).join('') || '<div class="hm-empty">Nobody. 🎉</div>'}</div>
+          <div class="hm-box"><div class="hm-box-h">Away</div>${away.map(x => `<div class="pa-row"><span>${esc(x.k.displayName)}</span><span class="cv-hint">until ${esc(x.c.away_until)}${x.c.away_note ? ' · ' + esc(x.c.away_note) : ''}</span></div>`).join('') || '<div class="hm-empty">Nobody is away</div>'}</div>
+          <div class="hm-box"><div class="hm-box-h">Weeks since last attended</div>${info.slice().sort((a, b) => (b.weeks ?? 999) - (a.weeks ?? 999)).map(x => `<div class="pa-row"><span>${esc(x.k.displayName)}</span><span class="cv-hint">${x.weeks === null ? 'not yet' : x.weeks === 0 ? 'this week' : x.weeks + ' wk' + (x.weeks === 1 ? '' : 's')}</span></div>`).join('')}</div>
+        </div>
+      </div>`;
+    body.querySelectorAll('.ins-tog button').forEach(b => b.addEventListener('click', () => { attInsView = b.dataset.v; drawAttInsights(body, d); }));
+  })();
 }
 function drawAttReport(body, d){
   (async () => {
