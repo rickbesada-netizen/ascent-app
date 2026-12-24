@@ -920,6 +920,11 @@
   .cl-manage .course-card{border:none;box-shadow:none;padding:0;}
 
   .cp-row{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px;}
+
+  .mod-lock{font-size:12px;padding:3px 9px;}
+  .mod-lock.on{background:#FDECEC;border-color:#E7A1A1;color:#8A1C1C;}
+  .mod-block.mod-locked>.hd{background:#F6F7F8;}
+  .mod-block.mod-locked .caret-btn[disabled]{opacity:.35;cursor:default;}
 </style>
 </head>
 <body>
@@ -1868,7 +1873,10 @@ function moduleProgress(mod){
   const assignmentDone = state.completedAssignments[mod.id] ? 1 : 0;
   return { pct: Math.round(((done+assignmentDone)/total)*100), lessonsDone: done, assignmentDone: !!assignmentDone };
 }
+/* A teacher can lock a module for one course only (course settings: locked_modules). */
+function courseLocked(id){ return !!(courseConfig && Array.isArray(courseConfig.locked_modules) && courseConfig.locked_modules.includes(id)); }
 function isModuleUnlocked(mod){
+  if(!isStaff() && courseLocked(mod.id)) return false;
   const list = subjectModules(mod.subject);
   const idx = list.findIndex(m=>m.id===mod.id);
   if(idx===0) return true;
@@ -2536,7 +2544,7 @@ async function listApprovedCourseStudentUids(courseId){
 function switchCourseContext(courseId, name){
   activeCourseId = courseId;
   activeCourseName = name;
-  refreshCourseConfig().catch(()=>{});
+  refreshCourseConfig().then(() => { if(!isStaff() && currentViewName === 'dashboard'){ try{ renderDashboard(); }catch(e){} } }).catch(()=>{});
   switchView(isStaff() ? 'announcements' : 'dashboard');
 }
 
@@ -4905,7 +4913,7 @@ async function renderModules(){
   const host = document.getElementById('modules-body');
   host.innerHTML = '<div class="cv-empty"><p>Loading…</p></div>';
   const staff = isStaff();
-  const d = await safeLoad(async () => { const x = await loadModulesData(); x.gl = await groupLabels(); return x; }, host, 'modules'); if(!d) return;
+  const d = await safeLoad(async () => { courseConfig = await getCourseSettings(); const x = await loadModulesData(); x.gl = await groupLabels(); return x; }, host, 'modules'); if(!d) return;
   const blocks = [];
   const itemsOf = id => d.items.filter(i => i.module_id === id);
   const customDone = m => { const its = itemsOf(m.id).filter(i => i.item_type !== 'header' && i.published); return its.length > 0 && its.every(i => d.done.has(i.id)); };
@@ -4928,7 +4936,19 @@ async function renderModules(){
     if(b.kind === 'builtin' && b.subject !== lastSubject){ lastSubject = b.subject; list.insertAdjacentHTML('beforeend', `<div class="subject-label">${esc(SUBJECTS[b.subject].label)}</div>`); }
     if(b.kind === 'custom' && lastSubject !== '__custom__' && showCore){ lastSubject = '__custom__'; list.insertAdjacentHTML('beforeend', '<div class="subject-label">Other modules</div>'); }
     if(b.kind === 'custom' && !staff && !b.m.published) return;
-    list.appendChild(b.kind === 'builtin' ? buildBuiltinBlock(b.mod, d, staff, itemsOf) : buildCustomBlock(b.m, d, staff, itemsOf, customDone, d.custom));
+    const el = b.kind === 'builtin' ? buildBuiltinBlock(b.mod, d, staff, itemsOf) : buildCustomBlock(b.m, d, staff, itemsOf, customDone, d.custom);
+    const locked = courseLocked(b.id), right = el.querySelector('.hd .right');
+    if(staff && right){
+      const lb = document.createElement('button'); lb.type = 'button'; lb.className = 'cv-btn mod-lock' + (locked ? ' on' : '');
+      lb.textContent = locked ? '🔒 Locked here' : '🔓 Lock';
+      lb.title = locked ? `Students in ${courseLabel()} can't open this. Click to unlock.` : `Lock this module for students in ${courseLabel()} only`;
+      lb.addEventListener('click', async e => { e.stopPropagation(); await setModuleLock(b.id, !locked); });
+      right.prepend(lb);
+    }
+    if(locked){ el.classList.add('mod-locked');
+      if(!staff){ el.classList.add('collapsed'); const nm = el.querySelector('.hd .nm'); if(nm) nm.insertAdjacentHTML('beforeend', '<small>🔒 Locked by your teacher</small>');
+        el.querySelector('.caret-btn') && (el.querySelector('.caret-btn').disabled = true); const bd = el.querySelector('.bd'); if(bd) bd.remove(); } }
+    list.appendChild(el);
   });
   const addBtn = host.querySelector('#mo-add'), add2 = host.querySelector('#mo-add2');
   [addBtn, add2].forEach(b => b && b.addEventListener('click', () => openModulePanel(null, d.custom)));
@@ -4944,6 +4964,16 @@ async function renderModules(){
     host.querySelector('#mo-export').addEventListener('click', () => exportCourseContent(d));
   }
   if(focusModuleId){ const el = list.querySelector(`.mod-block[data-id="${focusModuleId}"]`); if(el){ el.classList.remove('collapsed'); el.scrollIntoView({ block:'start' }); } focusModuleId = null; }
+}
+async function setModuleLock(id, lock){
+  try{
+    const cur = await getCourseSettings();
+    const set = new Set(Array.isArray(cur.locked_modules) ? cur.locked_modules : []);
+    lock ? set.add(id) : set.delete(id);
+    courseConfig = await saveCourseSettings({ locked_modules: [...set] });
+    showToast(lock ? `Locked for students in ${courseLabel()}` : `Unlocked in ${courseLabel()}`);
+    renderModules();
+  }catch(err){ showToast(err.message || 'Could not change the lock'); }
 }
 async function bulkPublish(custom, val){
   if(!custom.length){ showToast('No custom modules to change'); return; }
