@@ -886,6 +886,38 @@
   .ins-bar{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:44px;}
   .ins-bar .b{width:30px;background:#00748F;border-radius:2px 2px 0 0;min-height:2px;}
   .ins-bar .v{font-size:12px;font-weight:700;} .ins-bar .x{font-size:11px;color:#61676D;}
+
+  /* ===== course list (first page) ===== */
+  #g-courses{display:none !important;}
+  body.at-courses .sidebar, body.at-courses #burger{display:none !important;}
+  .all-courses{all:unset;cursor:pointer;font-weight:700;font-size:13.5px;color:#00627A;padding:6px 10px;border:1px solid var(--border);border-radius:4px;margin-right:12px;white-space:nowrap;}
+  .all-courses:hover{background:#E6F3F6;}
+  .cl-head{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:18px;}
+  .cl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px;margin-bottom:22px;}
+  .cl-tile{position:relative;background:#fff;border:1px solid var(--border);border-radius:4px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;text-align:left;box-shadow:0 1px 2px rgba(0,0,0,.05);transition:box-shadow .15s,transform .15s;}
+  .cl-tile:hover{box-shadow:0 4px 14px rgba(0,0,0,.12);transform:translateY(-1px);}
+  .cl-tile:focus-visible{outline:3px solid #00748F;outline-offset:2px;}
+  .cl-tile.cur{border-color:#00748F;box-shadow:0 0 0 2px #00748F inset;}
+  .cl-band{height:96px;display:flex;align-items:flex-end;padding:10px 14px;color:#fff;font-weight:800;font-size:15px;position:relative;}
+  .cl-band::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.06) 0 2px,transparent 2px 14px);}
+  .cl-band span{position:relative;opacity:.0;}
+  .cl-body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px;flex:1;}
+  .cl-name{font-weight:700;font-size:16px;color:#00627A;}
+  .cl-tile:hover .cl-name{text-decoration:underline;}
+  .cl-desc{font-size:13px;color:#3E4449;}
+  .cl-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;}
+  .cl-more{all:unset;position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.92);color:#1E1E1E;font-size:18px;line-height:28px;text-align:center;cursor:pointer;z-index:1;}
+  .cl-more:hover,.cl-more:focus-visible{background:#fff;box-shadow:0 0 0 2px #00748F;}
+  .cl-new{all:unset;box-sizing:border-box;cursor:pointer;border:2px dashed #9FD0DC;border-radius:4px;min-height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#00627A;font-weight:700;}
+  .cl-new:hover,.cl-new:focus-visible{background:#E6F3F6;}
+  .cl-new .plus{font-size:34px;line-height:1;}
+  .cl-wait{margin-bottom:18px;} .cl-wait .pending-req-row{padding:10px 14px;}
+  .cl-manage{background:#fff;border:1px solid var(--border);border-radius:4px;margin-bottom:18px;}
+  .cl-manage > summary{cursor:pointer;padding:12px 14px;font-weight:700;list-style:none;}
+  .cl-manage > summary::before{content:"▸ ";color:#61676D;}
+  .cl-manage[open] > summary::before{content:"▾ ";}
+  .cl-manage > :not(summary){padding:0 14px 14px;}
+  .cl-manage .course-card{border:none;box-shadow:none;padding:0;}
 </style>
 </head>
 <body>
@@ -1048,6 +1080,7 @@
   <div class="content-col">
     <header class="topbar">
       <button class="burger" id="burger" title="Show/hide course menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <button class="all-courses" id="all-courses-btn" type="button" onclick="switchView('courses')" title="Back to all courses">‹ All courses</button>
       <div class="crumbs" id="crumbs"></div>
     </header>
 
@@ -1217,17 +1250,14 @@
     </section>
 
     <section class="view" id="view-courses">
-      <div class="eyebrow-row">
-        <div><h1 class="page-title serif">Courses</h1><div class="page-sub">Pick a course to work in. Self-Development School is always available; others need a request approved by that course's teacher or a director.</div></div>
+      <div class="cl-head">
+        <div><h1 class="page-title">Your courses</h1><div class="page-sub" id="cl-sub">Choose a course to open it.</div></div>
       </div>
-      <div class="new-course-form" id="new-course-form" style="display:none;">
-        <label>New course name</label><input type="text" id="course-name">
-        <label style="margin-top:10px;display:block;">Description (optional)</label><input type="text" id="course-desc">
-        <div style="margin-top:10px;"><button class="go-btn small" id="course-create">Create course</button></div>
-      </div>
-      <div id="courses-list"></div>
+      <div class="cl-grid" id="courses-list"></div>
+      <div id="cl-join"></div>
       <div id="teacher-approvals-panel"></div>
-      <div id="roles-panel"></div>
+      <details class="cl-manage" id="cl-manage" style="display:none;"><summary>Students, roles and year levels</summary><div id="roles-panel"></div></details>
+      <div class="new-course-form" id="new-course-form" style="display:none;"></div>
     </section>
 
     <section class="view" id="view-assignments">
@@ -1771,7 +1801,7 @@ async function enterApp(){
     renderSubjectTabs();
     renderStudentAll();
     setGreeting();
-    switchView('dashboard');
+    switchView('courses');
   } else {
     document.getElementById('nav-student').style.display = 'none';
     document.getElementById('nav-teacher').style.display = 'flex';
@@ -1779,7 +1809,7 @@ async function enterApp(){
     document.getElementById('side-bar-wrap').style.display = 'none';
     document.getElementById('roster-date').value = todayStr();
     await renderRoster();
-    switchView('roster');
+    switchView('courses');
   }
   renderProfileView();
   refreshCourseConfig().catch(()=>{});
@@ -2503,9 +2533,8 @@ async function listApprovedCourseStudentUids(courseId){
 function switchCourseContext(courseId, name){
   activeCourseId = courseId;
   activeCourseName = name;
-  showToast(courseId ? `Now viewing ${name}` : 'Back to Self-Development School');
   refreshCourseConfig().catch(()=>{});
-  switchView('announcements');
+  switchView(isStaff() ? 'announcements' : 'dashboard');
 }
 
 /* Director only: promote students to teachers, teachers to directors, or step anyone back down. */
@@ -2592,147 +2621,107 @@ async function renderRolesPanel(){
   }));
 }
 
+/* ===== Course list: the first page everyone sees. Pick a course to go in; "All courses" brings you back. ===== */
+const CL_COLORS = ['#00627A', '#2E6B4F', '#6B3FA0', '#9A4A12', '#2F4F86', '#8A2D4F', '#4A5A16', '#0B5C73'];
+function clColor(id){ let h = 0; for(const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return CL_COLORS[h % CL_COLORS.length]; }
 async function renderCoursesView(){
-  const isDirector = session.role === 'director';
+  const isDirector = session.role === 'director', staff = isStaff();
+  document.body.classList.add('at-courses');
   syncYearCourses();
-  document.getElementById('new-course-form').style.display = isDirector ? 'block' : 'none';
-
-  const approvalsPanel = document.getElementById('teacher-approvals-panel');
-  if(isStaff()){
-    const pending = await listPendingTeachers();
-    if(pending.length){
-      approvalsPanel.innerHTML = `<div class="course-card"><h3>Waiting to be admitted</h3>` +
-        pending.map(p => `<div class="pending-req-row"><span>${p.display_name} — ${p.email} <span class="member-tag pending">${p.role}</span></span><button class="go-btn small approve-teacher-btn" data-uid="${p.id}">Approve</button></div>`).join('') +
-        `</div>`;
-      approvalsPanel.querySelectorAll('.approve-teacher-btn').forEach(btn => {
-        btn.addEventListener('click', async () => { await approveTeacherProfile(btn.dataset.uid); showToast('Admitted'); renderCoursesView(); });
-      });
-    } else { approvalsPanel.innerHTML = ''; }
-  } else { approvalsPanel.innerHTML = ''; }
-  renderRolesPanel().catch(()=>{});
-
+  const first = (session.displayName || '').split(' ')[0];
+  document.getElementById('cl-sub').textContent = `Hi ${first}! Choose a course to open it.`;
   const list = document.getElementById('courses-list');
-  list.innerHTML = '<div class="course-card">Loading…</div>';
-  const courses = await listCourses();
-  list.innerHTML = '';
+  list.innerHTML = '<div class="hm-empty">Loading your courses…</div>';
+  let courses = [];
+  try{ courses = await listCourses(); }catch(e){}
+  const mine = isDirector ? new Map() : new Map(((await pgFetch(`/course_memberships?uid=eq.${session.uid}&select=*`).catch(() => [])) || []).map(m => [m.course_id, m]));
+  const open = [], others = [];
+  courses.forEach(c => { if('year_level' in c) courseYearCache.set(c.id, c.year_level ?? null);
+    const m = mine.get(c.id);
+    if(isDirector || (m && m.approved)) open.push({ c, role: isDirector ? 'director' : m.role }); else others.push({ c, m }); });
+  const tile = (id, name, desc, tags, current) => `<div class="cl-tile ${current ? 'cur' : ''}" data-id="${id || ''}" data-name="${esc(name)}" role="button" tabindex="0" aria-label="Open ${esc(name)}">
+      <div class="cl-band" style="background:${id ? clColor(id) : '#003F4F'}"><span>${esc(name)}</span></div>
+      <div class="cl-body"><div class="cl-name">${esc(name)}</div>${desc ? `<div class="cl-desc">${esc(desc)}</div>` : ''}<div class="cl-tags">${tags}</div></div>
+      ${isDirector && id ? `<button class="cl-more" data-more="${id}" title="Course settings" aria-label="Settings for ${esc(name)}">⋯</button>` : ''}
+    </div>`;
+  let html = tile(null, 'Self-Development School', 'Self-Development, English and Math: the core curriculum.', '<span class="member-tag approved">Everyone</span>', !activeCourseId);
+  html += open.map(({ c, role }) => tile(c.id, c.name, c.description, `${c.year_level != null ? `<span class="member-tag">Every ${esc(yearLabel(c.year_level))} student</span>` : ''}${!isDirector ? `<span class="member-tag approved">${esc(role)}</span>` : ''}`, activeCourseId === c.id)).join('');
+  if(isDirector) html += `<button class="cl-tile cl-new" id="cl-new" type="button"><span class="plus">+</span><span>New course</span></button>`;
+  list.innerHTML = html;
+  list.querySelectorAll('.cl-tile[data-name]').forEach(t => {
+    const go = () => switchCourseContext(t.dataset.id || null, t.dataset.name);
+    t.addEventListener('click', e => { if(e.target.closest('.cl-more')) return; go(); });
+    t.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } });
+  });
+  list.querySelectorAll('[data-more]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const c = courses.find(x => x.id === b.dataset.more); if(c) courseMenu(b, c); }));
+  const nb = document.getElementById('cl-new'); if(nb) nb.addEventListener('click', newCourseDialog);
 
-  // Built-in course card
-  const builtIn = document.createElement('div');
-  builtIn.className = 'course-card';
-  builtIn.innerHTML = `<h3>Self-Development School</h3><p>Self-Development, English, and Math — the core curriculum.</p>
-    <div class="course-card-footer"><span class="member-tag approved">Always available</span>
-    <button class="go-btn small">${activeCourseId ? 'Switch back' : 'Currently viewing'}</button></div>`;
-  builtIn.querySelector('button').addEventListener('click', () => switchCourseContext(null, 'Self-Development School'));
-  list.appendChild(builtIn);
+  // courses you can ask to join (students and teachers)
+  const join = document.getElementById('cl-join');
+  join.innerHTML = !isDirector && others.length ? `<details class="cl-manage"><summary>Other courses you can join (${others.length})</summary>${others.map(({ c, m }) => `<div class="pending-req-row"><span><strong>${esc(c.name)}</strong> ${esc(c.description || '')}</span>${m ? '<span class="member-tag pending">Request sent</span>' : `<button class="cv-btn" data-join="${c.id}">Ask to join</button>`}</div>`).join('')}</details>` : '';
+  join.querySelectorAll('[data-join]').forEach(b => b.addEventListener('click', async () => { await requestMembership(b.dataset.join); showToast('Asked to join. A teacher will approve it.'); renderCoursesView(); }));
 
-  for(const c of courses){
-    const card = document.createElement('div');
-    card.className = 'course-card';
-    const membership = await getMyMembership(c.id);
-    const isTeacherHere = isDirector || (membership && membership.role === 'teacher' && membership.approved);
-    let statusHtml = '';
-    let actionHtml = '';
-    if(isDirector){
-      statusHtml = '<span class="member-tag approved">You manage all courses</span>';
-      actionHtml = `<button class="go-btn small enter-course-btn">Enter</button>`;
-    } else if(membership){
-      if(membership.approved){
-        statusHtml = `<span class="member-tag approved">Enrolled as ${membership.role}</span>`;
-        actionHtml = `<button class="go-btn small enter-course-btn">Enter</button>`;
-      } else {
-        statusHtml = '<span class="member-tag pending">Request pending</span>';
-      }
-    } else {
-      statusHtml = '<span class="member-tag none">Not a member</span>';
-      actionHtml = `<button class="go-btn small ghost request-join-btn">Request to join</button>`;
+  // waiting for approval: new accounts and course join requests
+  const ap = document.getElementById('teacher-approvals-panel'); ap.innerHTML = '';
+  if(staff){
+    const [pending, reqs, dir] = await Promise.all([listPendingTeachers().catch(() => []), pgFetch('/course_memberships?approved=eq.false&select=*').catch(() => []), listProfiles().catch(() => [])]);
+    const name = uid => { const p = dir.find(x => x.uid === uid); return p ? (p.displayName || p.email) : 'Someone'; };
+    const cname = id => { const c = courses.find(x => x.id === id); return c ? c.name : 'a course'; };
+    if(pending.length || (reqs && reqs.length)){
+      ap.innerHTML = `<div class="hm-panel cl-wait"><div class="hm-panel-h">Waiting for you (${pending.length + (reqs || []).length})</div>
+        ${pending.map(p => `<div class="pending-req-row"><span>${esc(p.display_name || p.email)} <span class="cv-hint">${esc(p.email)}</span> <span class="member-tag pending">new ${esc(p.role)} account</span></span><button class="cv-btn primary" data-admit="${p.id}">Admit</button></div>`).join('')}
+        ${(reqs || []).map(m => `<div class="pending-req-row"><span>${esc(name(m.uid))} wants to join <strong>${esc(cname(m.course_id))}</strong> as ${esc(m.role)}</span><button class="cv-btn primary" data-approve="${m.id}">Approve</button></div>`).join('')}</div>`;
+      ap.querySelectorAll('[data-admit]').forEach(b => b.addEventListener('click', async () => { await approveTeacherProfile(b.dataset.admit); showToast('Admitted'); renderCoursesView(); }));
+      ap.querySelectorAll('[data-approve]').forEach(b => b.addEventListener('click', async () => { await approveMembership(b.dataset.approve); showToast('Approved'); renderCoursesView(); }));
     }
-    const yrCourse = isDirector && yearCoursesReady && ('year_level' in c);
-    const lvl = c.year_level ?? null;
-    if('year_level' in c) courseYearCache.set(c.id, lvl);
-    const yearPick = yrCourse ? `<label class="cc-year">Students in this course <select class="cc-year-sel" data-id="${c.id}" data-name="${esc(c.name)}">
-        <option value="" ${lvl === null ? 'selected' : ''}>Added by hand</option>
-        ${[0].concat(Array.from({ length: 12 }, (_, i) => i + 1)).map(v => `<option value="${v}" ${lvl === v ? 'selected' : ''}>Every ${esc(yearLabel(v))} student (automatic)</option>`).join('')}
-      </select></label>` : (lvl !== null ? `<span class="member-tag">${esc(yearLabel(lvl))} course</span>` : '');
-    card.innerHTML = `<h3>${esc(c.name)}</h3><p>${esc(c.description || '')}</p>${yearPick}<div class="course-card-footer">${statusHtml}${actionHtml}</div><div class="manage-panel" style="display:none;"></div>`;
-    const ysel = card.querySelector('.cc-year-sel');
-    if(ysel) ysel.addEventListener('change', async () => {
-      const v = ysel.value === '' ? null : Number(ysel.value);
-      ysel.disabled = true;
-      try{
-        const r = await pgFetch(`/courses?id=eq.${c.id}`, { method:'PATCH', headers:{ 'Prefer':'return=representation' }, body: JSON.stringify({ year_level: v }) });
-        if(!r || !r.length) throw new Error('not saved');
-        courseYearCache.set(c.id, v); const res = await syncYearCourses();
-        showToast(v === null ? `${c.name}: students are added by hand` : `${c.name} now holds every ${yearLabel(v)} student${res && res.added ? ` (${res.added} added)` : ''}. They move to the next year's course each year.`);
-      }catch(e){ showToast(/year_level|schema cache|column/i.test(e.message || '') ? 'Run SQL step 28 in Supabase first' : 'Could not save'); }
-      ysel.disabled = false;
-    });
-    const enterBtn = card.querySelector('.enter-course-btn');
-    if(enterBtn) enterBtn.addEventListener('click', () => switchCourseContext(c.id, c.name));
-    const reqBtn = card.querySelector('.request-join-btn');
-    if(reqBtn) reqBtn.addEventListener('click', async () => { await requestMembership(c.id); showToast('Requested — waiting on approval'); renderCoursesView(); });
-
-    if(isTeacherHere){
-      const panel = card.querySelector('.manage-panel');
-      panel.style.display = 'block';
-      panel.innerHTML = '<div style="font-size:12px;color:var(--text-faint);">Loading requests & groups…</div>';
-      const [pendingMembers, groups] = await Promise.all([listPendingForCourse(c.id), listGroups(c.id)]);
-      let panelHtml = '';
-      if(pendingMembers.length){
-        panelHtml += `<div style="font-size:12px;color:var(--text-faint);margin-bottom:6px;">Pending join requests</div>`;
-        const directory = await listProfiles();
-        pendingMembers.forEach(m => {
-          const p = directory.find(x => x.uid === m.uid);
-          panelHtml += `<div class="pending-req-row"><span>${p ? p.displayName : m.uid} (${m.role})</span><button class="go-btn small approve-member-btn" data-id="${m.id}">Approve</button></div>`;
-        });
-      }
-      panelHtml += `<div style="font-size:12px;color:var(--text-faint);margin:10px 0 6px;">Groups</div>`;
-      groups.forEach(g => { panelHtml += `<div class="group-row"><span>${g.name}</span><button class="go-btn small ghost manage-group-btn" data-id="${g.id}" data-name="${g.name}">Manage</button></div>`; });
-      panelHtml += `<div style="display:flex;gap:8px;margin-top:8px;"><input type="text" class="new-group-name" placeholder="New group name" style="flex:1;background:var(--bg-elevated);border:1px solid var(--border);color:var(--text);padding:7px 10px;border-radius:6px;font-size:12.5px;"><button class="go-btn small add-group-btn">Add group</button></div>`;
-      panelHtml += `<div class="group-members-editor" style="margin-top:10px;"></div>`;
-      panel.innerHTML = panelHtml;
-
-      panel.querySelectorAll('.approve-member-btn').forEach(btn => {
-        btn.addEventListener('click', async () => { await approveMembership(btn.dataset.id); showToast('Approved'); renderCoursesView(); });
-      });
-      panel.querySelector('.add-group-btn').addEventListener('click', async () => {
-        const input = panel.querySelector('.new-group-name');
-        if(!input.value.trim()) return;
-        await createGroup(c.id, input.value.trim());
-        renderCoursesView();
-      });
-      panel.querySelectorAll('.manage-group-btn').forEach(btn => {
-        btn.addEventListener('click', async () => {
-          const editor = panel.querySelector('.group-members-editor');
-          editor.innerHTML = 'Loading…';
-          const [studentUids, memberUids, directory] = await Promise.all([listApprovedCourseStudentUids(c.id), listGroupMemberUids(btn.dataset.id), listProfiles()]);
-          if(studentUids.length === 0){ editor.innerHTML = `<div style="font-size:12.5px;color:var(--text-faint);">No approved students in this course yet.</div>`; return; }
-          editor.innerHTML = `<div style="font-size:12px;color:var(--text-faint);margin-bottom:4px;">Students in "${btn.dataset.name}"</div>` +
-            studentUids.map(uid => {
-              const p = directory.find(x => x.uid === uid);
-              const checked = memberUids.includes(uid) ? 'checked' : '';
-              return `<label class="member-check-row"><input type="checkbox" class="group-member-check" data-uid="${uid}" data-group="${btn.dataset.id}" ${checked}> ${p ? p.displayName : uid}</label>`;
-            }).join('');
-          editor.querySelectorAll('.group-member-check').forEach(chk => {
-            chk.addEventListener('change', async () => { await toggleGroupMember(chk.dataset.group, chk.dataset.uid, chk.checked); });
-          });
-        });
-      });
-    }
-    list.appendChild(card);
   }
+  // director: people, roles and year levels (folded away until needed)
+  const man = document.getElementById('cl-manage');
+  man.style.display = isDirector ? '' : 'none';
+  if(isDirector) renderRolesPanel().catch(() => {});
 }
-document.getElementById('course-create').addEventListener('click', async () => {
-  const name = document.getElementById('course-name').value.trim();
-  const desc = document.getElementById('course-desc').value.trim();
-  if(!name){ showToast('Give the course a name'); return; }
+async function newCourseDialog(){
+  const v = await askForm({ title: 'New course', ok: 'Create course', fields: [
+    { id: 'n', label: 'Course name', placeholder: 'e.g. Year 4 Boys' },
+    { id: 'd', label: 'Description (optional)' },
+    { id: 'y', label: 'Students in this course', type: 'select', options: [{ value: '', label: 'Added by hand' }].concat([0].concat(Array.from({ length: 12 }, (_, i) => i + 1)).map(v => ({ value: String(v), label: `Every ${yearLabel(v)} student (automatic)` }))),
+      hint: 'Automatic: students move to the next year\'s course by themselves each school year.' } ] });
+  if(!v || !v.n.trim()){ if(v) showToast('Give the course a name'); return; }
   try{
-    await createCourse(name, desc);
-    document.getElementById('course-name').value = ''; document.getElementById('course-desc').value = '';
-    showToast('Course created');
-    renderCoursesView();
-  }catch(err){ showToast(err.message || 'Could not create course'); }
-});
-
+    const rows = await pgFetch('/courses', { method: 'POST', headers: { 'Prefer': 'return=representation' }, body: JSON.stringify({ name: v.n.trim(), description: v.d.trim() || null, created_by: session.uid }) });
+    const c = rows && rows[0];
+    if(c && v.y !== ''){ try{ await pgFetch(`/courses?id=eq.${c.id}`, { method: 'PATCH', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify({ year_level: Number(v.y) }) }); await syncYearCourses(); }catch(e){ showToast('Course created. Run SQL step 28 to make it automatic.'); } }
+    showToast(`Created ${v.n.trim()}`); renderCoursesView();
+  }catch(e){ showToast(e.message || 'Could not create the course'); }
+}
+function courseMenu(anchor, c){
+  popMenu(anchor, [
+    { label: 'Open', fn: () => switchCourseContext(c.id, c.name) },
+    { label: 'Rename / description', fn: async () => {
+      const v = await askForm({ title: 'Edit ' + c.name, ok: 'Save', fields: [{ id: 'n', label: 'Course name', value: c.name }, { id: 'd', label: 'Description', value: c.description || '' }] });
+      if(!v || !v.n.trim()) return;
+      try{ await pgFetch(`/courses?id=eq.${c.id}`, { method: 'PATCH', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify({ name: v.n.trim(), description: v.d.trim() || null }) }); if(activeCourseId === c.id) activeCourseName = v.n.trim(); renderCoursesView(); }
+      catch(e){ showToast(e.message || 'Could not save'); }
+    }},
+    { label: 'Students in this course…', fn: async () => {
+      const v = await askForm({ title: 'Students in ' + c.name, ok: 'Save', fields: [{ id: 'y', label: 'Who is in this course', type: 'select',
+        options: [{ value: c.year_level == null ? '' : String(c.year_level), label: c.year_level == null ? 'Added by hand (current)' : `Every ${yearLabel(c.year_level)} student (current)` }, { value: '', label: 'Added by hand' }].concat([0].concat(Array.from({ length: 12 }, (_, i) => i + 1)).map(v => ({ value: String(v), label: `Every ${yearLabel(v)} student (automatic)` }))) }] });
+      if(!v) return;
+      const val = v.y === '' ? null : Number(v.y);
+      try{ const r = await pgFetch(`/courses?id=eq.${c.id}`, { method: 'PATCH', headers: { 'Prefer': 'return=representation' }, body: JSON.stringify({ year_level: val }) }); if(!r || !r.length) throw new Error('not saved');
+        courseYearCache.set(c.id, val); const res = await syncYearCourses();
+        showToast(val === null ? `${c.name}: students are added by hand` : `${c.name} now holds every ${yearLabel(val)} student${res && res.added ? ` (${res.added} added)` : ''}`); renderCoursesView(); }
+      catch(e){ showToast(/year_level|schema cache|column/i.test(e.message || '') ? 'Run SQL step 28 in Supabase first' : 'Could not save'); }
+    }},
+    '-',
+    { label: 'Delete course', danger: true, fn: async () => {
+      if(!confirm(`Delete "${c.name}"? Its announcements, assignments, pages and memberships are removed. Students' accounts stay. This cannot be undone.`)) return;
+      if(prompt(`Type the course name to delete it:\n${c.name}`) !== c.name){ showToast('Name did not match, nothing was deleted'); return; }
+      try{ await pgFetch(`/courses?id=eq.${c.id}`, { method: 'DELETE', headers: { 'Prefer': 'return=minimal' } }); if(activeCourseId === c.id){ activeCourseId = null; activeCourseName = 'Self-Development School'; } showToast('Course deleted'); renderCoursesView(); }
+      catch(e){ showToast(e.message || 'Could not delete the course'); }
+    }}
+  ]);
+}
 function renderProfileView(){
   const card = document.getElementById('profile-card');
   if(!session) return;
@@ -3166,6 +3155,7 @@ let crumbExtra = null, currentViewName = 'dashboard';
 function updateCrumbs(){
   const el = document.getElementById('crumbs'); if(!el) return;
   const name = currentViewName, top = NAV_PARENT[name] || name;
+  if(name === 'courses'){ el.innerHTML = '<span class="cur">All courses</span>'; return; }
   const home = (name === 'dashboard' || name === 'roster');
   let h = home ? `<span class="cur">${esc(courseLabel())}</span>` : `<a data-go="${homeView()}">${esc(courseLabel())}</a>`;
   if(!home){
@@ -5927,6 +5917,8 @@ function drawPtHistory(body, d, draw){
 =========================================================== */
 function switchView(name){
   closePop();
+  document.body.classList.toggle('at-courses', name === 'courses');
+  const ab = document.getElementById('all-courses-btn'); if(ab) ab.style.display = (name === 'courses' || !session || session.role === 'parent') ? 'none' : '';
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   const target = document.getElementById('view-' + name);
   if(target) target.classList.add('active');
