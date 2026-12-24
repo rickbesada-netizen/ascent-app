@@ -918,6 +918,8 @@
   .cl-manage[open] > summary::before{content:"▾ ";}
   .cl-manage > :not(summary){padding:0 14px 14px;}
   .cl-manage .course-card{border:none;box-shadow:none;padding:0;}
+
+  .cp-row{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px;}
 </style>
 </head>
 <body>
@@ -2655,7 +2657,7 @@ async function renderCoursesView(){
     t.addEventListener('click', e => { if(e.target.closest('.cl-more')) return; go(); });
     t.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } });
   });
-  const mm = list.querySelector('[data-more-main]'); if(mm) mm.addEventListener('click', e => { e.stopPropagation(); popMenu(mm, [{ label: 'Rename', fn: async () => {
+  const mm = list.querySelector('[data-more-main]'); if(mm) mm.addEventListener('click', e => { e.stopPropagation(); popMenu(mm, [{ label: 'Copy content to other courses…', fn: () => copyCourseDialog(null, builtinName) }, { label: 'Rename', fn: async () => {
     const v = await askForm({ title: 'Rename the main course', ok: 'Save', fields: [{ id: 'n', label: 'Course name', value: builtinName }] });
     if(!v || !v.n.trim()) return;
     const keep = activeCourseId; activeCourseId = null;
@@ -2708,6 +2710,7 @@ async function newCourseDialog(){
 function courseMenu(anchor, c){
   popMenu(anchor, [
     { label: 'Open', fn: () => switchCourseContext(c.id, c.name) },
+    { label: 'Copy content to other courses…', fn: () => copyCourseDialog(c.id, c.name) },
     { label: 'Rename / description', fn: async () => {
       const v = await askForm({ title: 'Edit ' + c.name, ok: 'Save', fields: [{ id: 'n', label: 'Course name', value: c.name }, { id: 'd', label: 'Description', value: c.description || '' }] });
       if(!v || !v.n.trim()) return;
@@ -4895,7 +4898,7 @@ async function loadModulesData(){
   items = await pgFetch(`/module_items?${courseFilter()}&select=*&order=position.asc,created_at.asc`) || [];
   if(!staff){ try{ (await pgFetch(`/module_item_done?uid=eq.${session.uid}&select=item_id`) || []).forEach(r => done.add(r.item_id)); }catch(e){} }
   let lessons = [], linked = [];
-  if(!activeCourseId){ try{ lessons = await pgFetch('/lesson_content?select=*') || []; }catch(e){} try{ linked = await pgFetch('/quizzes?linked_module_id=not.is.null&select=id,title,linked_module_id,linked_lesson_index') || []; }catch(e){} }
+  if(!activeCourseId || (courseConfig && courseConfig.show_core_modules)){ try{ lessons = await pgFetch('/lesson_content?select=*') || []; }catch(e){} try{ linked = await pgFetch('/quizzes?linked_module_id=not.is.null&select=id,title,linked_module_id,linked_lesson_index') || []; }catch(e){} }
   return { custom, items, done, lessons, linked };
 }
 async function renderModules(){
@@ -4906,7 +4909,8 @@ async function renderModules(){
   const blocks = [];
   const itemsOf = id => d.items.filter(i => i.module_id === id);
   const customDone = m => { const its = itemsOf(m.id).filter(i => i.item_type !== 'header' && i.published); return its.length > 0 && its.every(i => d.done.has(i.id)); };
-  if(!activeCourseId){
+  const showCore = !activeCourseId || !!(courseConfig && courseConfig.show_core_modules);
+  if(showCore){
     Object.keys(SUBJECTS).forEach(key => subjectModules(key).forEach(mod => blocks.push({ kind:'builtin', id:mod.id, mod, subject:key })));
   }
   d.custom.forEach(m => blocks.push({ kind:'custom', id:m.id, m }));
@@ -4922,7 +4926,7 @@ async function renderModules(){
   let lastSubject = null;
   blocks.forEach(b => {
     if(b.kind === 'builtin' && b.subject !== lastSubject){ lastSubject = b.subject; list.insertAdjacentHTML('beforeend', `<div class="subject-label">${esc(SUBJECTS[b.subject].label)}</div>`); }
-    if(b.kind === 'custom' && lastSubject !== '__custom__' && !activeCourseId){ lastSubject = '__custom__'; list.insertAdjacentHTML('beforeend', '<div class="subject-label">Other modules</div>'); }
+    if(b.kind === 'custom' && lastSubject !== '__custom__' && showCore){ lastSubject = '__custom__'; list.insertAdjacentHTML('beforeend', '<div class="subject-label">Other modules</div>'); }
     if(b.kind === 'custom' && !staff && !b.m.published) return;
     list.appendChild(b.kind === 'builtin' ? buildBuiltinBlock(b.mod, d, staff, itemsOf) : buildCustomBlock(b.m, d, staff, itemsOf, customDone, d.custom));
   });
@@ -5314,17 +5318,88 @@ function wireSettingsSide(host, d, draw){
 async function importCourseContent(file, done){
   let data; try{ data = JSON.parse(await file.text()); }catch(e){ showToast('That file isn’t a course export'); return; }
   if(!confirm(`Import ${(data.pages||[]).length} pages, ${(data.assignments||[]).length} assignments and ${(data.modules||[]).length} modules into ${courseLabel()}?`)) return;
+  try{ const n = await importCourseData(data); showToast(`Imported ${n} items`); if(done) done(); }
+  catch(err){ showToast(err.message || 'Import stopped part-way'); }
+}
+/* Puts exported content (pages, assignments, modules and their items) into the active course. Returns how many were added. */
+async function importCourseData(data){
   const idMap = {}; let n = 0;
-  try{
+  {
     for(const p of data.pages || []){ const r = await pgFetch('/pages', { method:'POST', headers:{'Prefer':'return=representation'}, body: JSON.stringify({ title:p.title, body_html:p.body_html || '', published:!!p.published, created_by:session.uid, course_id:activeCourseId }) }); idMap[p.id] = r[0].id; n++; }
     for(const a of data.assignments || []){ const r = await pgFetch('/assignments', { method:'POST', headers:{'Prefer':'return=representation'}, body: JSON.stringify({ title:a.title, description:a.description || null, points:a.points || 0, due_at:a.due_at || null, published:!!a.published, created_by:session.uid, course_id:activeCourseId }) }); idMap[a.id] = r[0].id; n++; }
     for(const m of data.modules || []){ const r = await pgFetch('/course_modules', { method:'POST', headers:{'Prefer':'return=representation'}, body: JSON.stringify({ name:m.name, position:m.position || 0, published:!!m.published, created_by:session.uid, course_id:activeCourseId }) }); idMap[m.id] = r[0].id; n++;
       for(const it of (data.module_items || []).filter(x => x.module_id === m.id)){
         const keep = ['title','item_type','url','embed_html','file_path','indent','position','published']; const row = {}; keep.forEach(k => { if(it[k] !== undefined) row[k] = it[k]; });
         if(it.item_type === 'page' || it.item_type === 'assignment'){ if(!idMap[it.ref_id]) continue; row.ref_id = idMap[it.ref_id]; } else if(it.item_type === 'quiz') continue;
-        await pgFetch('/module_items', { method:'POST', headers:{'Prefer':'return=minimal'}, body: JSON.stringify({ ...row, module_id: r[0].id, course_id: activeCourseId, created_by: session.uid }) }); } }
-    showToast(`Imported ${n} items`); if(done) done();
-  }catch(err){ showToast(err.message || 'Import stopped part-way'); }
+        await pgFetch('/module_items', { method:'POST', headers:{'Prefer':'return=minimal'}, body: JSON.stringify({ ...row, module_id: r[0].id, course_id: activeCourseId, created_by: session.uid }) }); n++; } }
+  }
+  return n;
+}
+
+/* ===== Copy content between courses: modules (with their pages and assignments), reward vault videos,
+   and the Self-Development stages (Foundations etc.). Run from the course list. ===== */
+async function copyCourseDialog(srcId, srcName){
+  let courses = []; try{ courses = await listCourses(); }catch(e){}
+  const targets = [{ id: null, name: builtinName }].concat(courses.map(c => ({ id: c.id, name: c.name }))).filter(t => t.id !== srcId);
+  if(!targets.length){ showToast('Make another course first'); return; }
+  openModal({ title: 'Copy from ' + srcName, width: 560,
+    bodyHTML: `<div class="cv-field"><label class="cv-label">Copy into</label>${targets.map(t => `<label class="cp-row"><input type="checkbox" class="cp-t" value="${t.id || ''}"> ${esc(t.name)}</label>`).join('')}</div>
+      <div class="cv-field"><label class="cv-label">What to copy</label>
+        <label class="cp-row"><input type="checkbox" id="cp-rv" checked> Reward vault videos</label>
+        <label class="cp-row"><input type="checkbox" id="cp-mod" checked> Modules, with their pages and assignments</label>
+        ${srcId ? '' : '<label class="cp-row"><input type="checkbox" id="cp-core" checked> The Self-Development stages (Foundations and the rest), shown in those courses too</label>'}</div>
+      <p class="cv-hint">Copies are separate: changing one course later doesn't change the other. Anything already in a course with the same name is skipped, so it's safe to run again.</p>`,
+    footerHTML: '<button class="cv-btn" data-close>Cancel</button><button class="cv-btn primary" id="cp-go">Copy</button>',
+    onMount: r => r.querySelector('#cp-go').addEventListener('click', async e => {
+      const tIds = [...r.querySelectorAll('.cp-t:checked')].map(x => x.value || null);
+      if(!tIds.length){ showToast('Tick at least one course to copy into'); return; }
+      const opts = { rv: r.querySelector('#cp-rv').checked, mod: r.querySelector('#cp-mod').checked, core: !!(r.querySelector('#cp-core') && r.querySelector('#cp-core').checked) };
+      const btn = e.currentTarget; btn.disabled = true; btn.textContent = 'Copying…';
+      try{ const res = await copyCourseContent(srcId, tIds, opts); closeModal(); showToast(res); }
+      catch(err){ btn.disabled = false; btn.textContent = 'Copy'; alert('Copy stopped part-way.\n\n' + (err.message || err)); }
+    }) });
+}
+async function copyCourseContent(srcId, targetIds, opts){
+  const keep = { id: activeCourseId, name: activeCourseName };
+  const strip = (o, drop) => { const c = { ...o }; drop.forEach(k => delete c[k]); return c; };
+  let made = { rv: 0, mod: 0, core: 0 };
+  try{
+    activeCourseId = srcId;
+    const srcKey = courseKey();
+    const rv = opts.rv ? (await pgFetch(`/reward_videos?course_key=eq.${srcKey}&select=*`) || []) : [];
+    let content = null;
+    if(opts.mod){
+      const m = await loadModulesData();
+      const [pages, assignments] = await Promise.all([listPages(), listAssignments()]);
+      content = { modules: m.custom, module_items: m.items, pages, assignments };
+    }
+    for(const tid of targetIds){
+      activeCourseId = tid;
+      const key = courseKey();
+      if(rv.length){
+        const have = new Set(((await pgFetch(`/reward_videos?course_key=eq.${key}&select=title`)) || []).map(x => x.title));
+        const rows = rv.filter(v => !have.has(v.title)).map(v => ({ ...strip(v, ['id', 'created_at', 'updated_at']), course_key: key, created_by: session.uid }));
+        if(rows.length){ await pgFetch('/reward_videos', { method: 'POST', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify(rows) }); made.rv += rows.length; }
+      }
+      if(content){
+        const have = new Set(((await pgFetch(`/course_modules?${courseFilter()}&select=name`)) || []).map(x => x.name));
+        const havePages = new Set((await listPages()).map(x => x.title)), haveAsg = new Set((await listAssignments()).map(x => x.title));
+        const modules = content.modules.filter(x => !have.has(x.name));
+        const modIds = new Set(modules.map(x => x.id));
+        const usedRefs = new Set(content.module_items.filter(i => modIds.has(i.module_id)).map(i => i.ref_id));
+        const data = { modules, module_items: content.module_items.filter(i => modIds.has(i.module_id)),
+          pages: content.pages.filter(p => usedRefs.has(p.id) || !havePages.has(p.title)).filter(p => !havePages.has(p.title) || usedRefs.has(p.id)),
+          assignments: content.assignments.filter(a => usedRefs.has(a.id) || !haveAsg.has(a.title)) };
+        await importCourseData(data); made.mod += modules.length;
+      }
+      if(opts.core && tid){ await saveCourseSettings({ show_core_modules: true }); made.core++; }
+    }
+  } finally { activeCourseId = keep.id; activeCourseName = keep.name; }
+  const parts = [];
+  if(opts.rv) parts.push(`${made.rv} reward video${made.rv === 1 ? '' : 's'}`);
+  if(opts.mod) parts.push(`${made.mod} module${made.mod === 1 ? '' : 's'}`);
+  if(opts.core) parts.push('the Self-Development stages');
+  return 'Copied ' + parts.join(', ') + ` into ${targetIds.length} course${targetIds.length === 1 ? '' : 's'}`;
 }
 async function validateLinks(){
   const found = [];
