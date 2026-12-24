@@ -3339,13 +3339,39 @@ async function renderAnnouncements(){
   }
   draw();
 }
+/* Email an announcement to the parents linked to this course's students (SQL step 29 + Tricks Stream /parent-mail).
+   If the school's Gmail isn't set up yet, it opens your own email app with the parents in Bcc instead. */
+async function emailParents(title, html, groupId){
+  try{
+    let students = (await courseMembers()).filter(p => p.courseRole === 'student').map(p => p.uid);
+    if(groupId){ try{ const gm = await pgFetch(`/course_group_members?group_id=eq.${groupId}&select=uid`); if(gm && gm.length){ const set = new Set(gm.map(x => x.uid)); students = students.filter(u => set.has(u)); } }catch(e){} }
+    if(!students.length){ showToast('No students in this course to email parents of'); return; }
+    const text = plainText(html);
+    const res = await fetch('https://tricks-stream.netlify.app/parent-mail', { method:'POST',
+      headers: { 'Authorization': 'Bearer ' + session.access_token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, html, text, students, course: activeCourseName || 'Self-Development School' }) });
+    const out = await res.json().catch(() => ({}));
+    if(!res.ok){ showToast(out.error || 'Could not email parents'); return; }
+    if(out.setup){
+      if(!out.emails || !out.emails.length){ showToast('No parents are linked yet, so nothing was emailed'); return; }
+      const link = 'mailto:?bcc=' + encodeURIComponent(out.emails.join(',')) + '&subject=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(text.slice(0, 1500));
+      showToast(`Opening your email with ${out.emails.length} parent${out.emails.length === 1 ? '' : 's'} in Bcc. Press Send there.`);
+      window.location.href = link; return;
+    }
+    showToast(out.sent ? `Emailed ${out.sent} parent${out.sent === 1 ? '' : 's'}` : 'No parents are linked yet, so nothing was emailed');
+  }catch(e){ showToast('Could not email parents'); }
+}
 async function openAnnouncementComposer(presetGroup){
   const groups = await groupChoices();
   let rte;
   openModal({ title:'New Announcement', width:900,
     bodyHTML:`<div class="cv-field"><label class="cv-label" for="an-title">Topic Title</label><input class="cv-input" id="an-title" placeholder="Topic Title"></div>
       <div class="cv-field"><label class="cv-label">Content</label><div id="an-rte"></div><div class="cv-hint">Tip: use <strong>Insert → Media</strong> to embed a video from YouTube, Vimeo or an iframe code.</div></div>
-      ${groupSelectField('an-group', groups, presetGroup, 'Post to')}`,
+      ${groupSelectField('an-group', groups, presetGroup, 'Post to')}
+      ${isStaff() ? `<div class="cv-field an-email"><label class="cv-label">Email to parents?</label>
+        <label style="margin-right:16px;"><input type="radio" name="an-mail" value="no" checked> No</label>
+        <label><input type="radio" name="an-mail" value="yes"> Yes, email it to the parents of students in ${esc(activeCourseName || 'this course')}</label>
+        <div class="cv-hint">Parents only get it if they are linked to a student (with a parent invite link).</div></div>` : ''}`,
     footerHTML:'<button class="cv-btn" data-close>Cancel</button><button class="cv-btn primary" id="an-save">Save</button>',
     onMount: r => {
       rte = initRTE(r.querySelector('#an-rte'), '');
@@ -3354,8 +3380,10 @@ async function openAnnouncementComposer(presetGroup){
         if(!title){ showToast('Add a title'); return; }
         if(!plainText(html) && !/<(iframe|img)/i.test(html)){ showToast('Add some content'); return; }
         const g = r.querySelector('#an-group');
+        const mail = (r.querySelector('input[name="an-mail"]:checked') || {}).value === 'yes';
         try{ await createAnnouncement(title, html, g ? g.value : null); closeModal(); showToast('Announcement posted'); renderAnnouncements(); }
-        catch(err){ showToast(err.message || 'Could not post'); }
+        catch(err){ showToast(err.message || 'Could not post'); return; }
+        if(mail) emailParents(title, html, g && g.value ? g.value : null);
       });
     } });
 }
