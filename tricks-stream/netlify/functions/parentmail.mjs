@@ -1,10 +1,13 @@
 // Emails an announcement to the parents of a course's students.
 // Called by the school site with the teacher's own login token: the database checks the caller is staff
 // and returns only parents linked to the given students. Mail goes out through the school's Gmail account.
-// Set up (Netlify > tricks-stream > Site configuration > Environment variables):
-//   GMAIL_USER          the Gmail address to send from
-//   GMAIL_APP_PASSWORD  a Google "app password" for that account (Google Account > Security > App passwords)
-// Without them it answers {setup:true} and the site opens your own email app instead.
+// Set up ONE of these (Netlify > tricks-stream > Site configuration > Environment variables):
+//   Brevo (free, 300 emails a day, recommended):
+//     BREVO_API_KEY   an API key from Brevo (SMTP & API > API keys)
+//     BREVO_SENDER    the sender address you verified in Brevo (Senders, domains & dedicated IPs > Senders)
+//   or Gmail:
+//     GMAIL_USER, GMAIL_APP_PASSWORD
+// With neither, it answers {setup:true} and the site opens your own email app instead.
 import nodemailer from "nodemailer";
 
 const SUPABASE_URL = "https://imizhitnfetrbugmsqwm.supabase.co";
@@ -41,21 +44,35 @@ export default async (req) => {
   if (!parents.length) return json({ ok: true, sent: 0, emails: [] }, 200, origin);
   const emails = [...new Set(parents.map((p) => p.email).filter(Boolean))];
 
+  const brevoKey = process.env.BREVO_API_KEY, brevoFrom = process.env.BREVO_SENDER;
   const user = process.env.GMAIL_USER, pass = process.env.GMAIL_APP_PASSWORD;
-  if (!user || !pass) return json({ setup: true, emails }, 200, origin);
-
-  const transport = nodemailer.createTransport({ service: "gmail", auth: { user, pass } });
+  if (!(brevoKey && brevoFrom) && !(user && pass)) return json({ setup: true, emails }, 200, origin);
   const page = `<div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;color:#1e1e1e">
     <div style="background:#00627A;color:#fff;padding:14px 18px;font-weight:bold">Self-Development School${course ? " · " + esc(course) : ""}</div>
     <div style="padding:18px;border:1px solid #d8dbdf;border-top:none"><h2 style="margin:0 0 12px">${esc(title)}</h2>${html || esc(text)}
     <p style="color:#61676d;font-size:12px;margin-top:24px">You get this because you are linked as a parent at Self-Development School.</p></div></div>`;
+  const plain = (text || "") + "\n\nSelf-Development School";
   let sent = 0;
-  for (let i = 0; i < emails.length; i += 50) {                 // Gmail: send in batches, parents in Bcc so they don't see each other
-    const batch = emails.slice(i, i + 50);
-    await transport.sendMail({ from: `"Self-Development School" <${user}>`, to: user, bcc: batch, subject: title, html: page, text: (text || "") + "\n\nSelf-Development School" });
-    sent += batch.length;
-  }
-  return json({ ok: true, sent }, 200, origin);
+  try {
+    if (brevoKey && brevoFrom) {
+      for (const email of emails) {                               // Brevo: one email per parent, so nobody sees other parents
+        const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+          method: "POST", headers: { "api-key": brevoKey, "content-type": "application/json", accept: "application/json" },
+          body: JSON.stringify({ sender: { name: "Self-Development School", email: brevoFrom }, to: [{ email }], subject: title, htmlContent: page, textContent: plain }),
+        });
+        if (!res.ok) { const t = await res.text(); if (!sent) return json({ error: "Brevo refused the email: " + t.slice(0, 200) }, 502, origin); break; }
+        sent++;
+      }
+    } else {
+      const transport = nodemailer.createTransport({ service: "gmail", auth: { user, pass } });
+      for (let i = 0; i < emails.length; i += 50) {               // Gmail: batches with parents in Bcc
+        const batch = emails.slice(i, i + 50);
+        await transport.sendMail({ from: `"Self-Development School" <${user}>`, to: user, bcc: batch, subject: title, html: page, text: plain });
+        sent += batch.length;
+      }
+    }
+  } catch (e) { if (!sent) return json({ error: "Could not send: " + (e.message || e) }, 502, origin); }
+  return json({ ok: true, sent, total: emails.length }, 200, origin);
 };
 
 export const config = { path: "/parent-mail" };
