@@ -1766,6 +1766,7 @@ async function activateSession(tokenData){
 
 async function enterApp(){
   await claimPendingInvite();
+  loadBuiltinName().then(() => updateCrumbs()).catch(() => {});
   if(session.role === 'parent'){
     document.getElementById('pending-screen').style.display = 'none';
     document.getElementById('login-screen').style.display = 'none';
@@ -2644,15 +2645,24 @@ async function renderCoursesView(){
       <div class="cl-body"><div class="cl-name">${esc(name)}</div>${desc ? `<div class="cl-desc">${esc(desc)}</div>` : ''}<div class="cl-tags">${tags}</div></div>
       ${isDirector && id ? `<button class="cl-more" data-more="${id}" title="Course settings" aria-label="Settings for ${esc(name)}">⋯</button>` : ''}
     </div>`;
-  let html = tile(null, 'Self-Development School', 'Self-Development, English and Math: the core curriculum.', '<span class="member-tag approved">Everyone</span>', !activeCourseId);
+  await loadBuiltinName();
+  let html = tile('', builtinName, 'Self-Development, English and Math: the core curriculum.', '<span class="member-tag approved">Everyone</span>', !activeCourseId).replace('<div class="cl-band" style="background:#003F4F">', '<div class="cl-band" style="background:#003F4F">' + (isDirector ? '<button class="cl-more" data-more-main="1" title="Rename" aria-label="Rename the main course">⋯</button>' : ''));
   html += open.map(({ c, role }) => tile(c.id, c.name, c.description, `${c.year_level != null ? `<span class="member-tag">Every ${esc(yearLabel(c.year_level))} student</span>` : ''}${!isDirector ? `<span class="member-tag approved">${esc(role)}</span>` : ''}`, activeCourseId === c.id)).join('');
   if(isDirector) html += `<button class="cl-tile cl-new" id="cl-new" type="button"><span class="plus">+</span><span>New course</span></button>`;
   list.innerHTML = html;
   list.querySelectorAll('.cl-tile[data-name]').forEach(t => {
-    const go = () => switchCourseContext(t.dataset.id || null, t.dataset.name);
+    const go = () => switchCourseContext(t.dataset.id || null, t.dataset.id ? t.dataset.name : builtinName);
     t.addEventListener('click', e => { if(e.target.closest('.cl-more')) return; go(); });
     t.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } });
   });
+  const mm = list.querySelector('[data-more-main]'); if(mm) mm.addEventListener('click', e => { e.stopPropagation(); popMenu(mm, [{ label: 'Rename', fn: async () => {
+    const v = await askForm({ title: 'Rename the main course', ok: 'Save', fields: [{ id: 'n', label: 'Course name', value: builtinName }] });
+    if(!v || !v.n.trim()) return;
+    const keep = activeCourseId; activeCourseId = null;
+    try{ await saveCourseSettings({ display_name: v.n.trim() }); builtinName = v.n.trim(); if(!keep) activeCourseName = builtinName; showToast('Renamed'); }
+    catch(err){ showToast(err.message || 'Could not rename'); }
+    activeCourseId = keep; renderCoursesView();
+  } }]); });
   list.querySelectorAll('[data-more]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const c = courses.find(x => x.id === b.dataset.more); if(c) courseMenu(b, c); }));
   const nb = document.getElementById('cl-new'); if(nb) nb.addEventListener('click', newCourseDialog);
 
@@ -3000,7 +3010,14 @@ function kebab(items){
 }
 function initials(name){ return (name||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('') || '?'; }
 function homeView(){ return session && session.role === 'student' ? 'dashboard' : 'roster'; }
-function courseLabel(){ return activeCourseId ? activeCourseName : 'Self-Development School'; }
+/* The main course's name can be changed by a director; it's kept in course_settings (course_key 'builtin'). */
+let builtinName = 'Self-Development School';
+async function loadBuiltinName(){
+  try{ const r = await pgFetch('/course_settings?course_key=eq.builtin&select=data'); const n = r && r[0] && r[0].data && r[0].data.display_name; if(n) builtinName = n; }catch(e){}
+  if(!activeCourseId) activeCourseName = builtinName;
+  return builtinName;
+}
+function courseLabel(){ return activeCourseId ? activeCourseName : builtinName; }
 function courseKey(){ return activeCourseId || 'builtin'; }
 function bodyToHtml(txt){
   const t = txt || '';
@@ -5255,7 +5272,7 @@ async function renderSettings(){
     try{ const mem = await courseMembers(); counts.students = mem.filter(m => m.courseRole === 'student').length; counts.teachers = mem.filter(m => m.courseRole !== 'student').length; counts.pages = (await listPages()).length; counts.files = (await listCourseFiles()).length; counts.assign = (await listAssignments()).length; }catch(e){}
     return { course, cfg, counts };
   }, host, 'settings'); if(!d) return;
-  const canName = activeCourseId && session.role === 'director';
+  const canName = session.role === 'director';
   const tz = d.cfg.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const zones = (Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : [tz]);
   const TABS = [['details','Course Details'],['sections','Sections'],['nav','Navigation'],['apps','Apps'],['features','Feature Options'],['integ','Integrations']];
@@ -5321,7 +5338,7 @@ function tabDetails(body, d, o){
   const c = d.cfg;
   body.innerHTML = `<h2 style="font-size:30px;font-weight:500;margin:18px 0 22px;">Course Details</h2><div style="max-width:880px;">
     <div class="set-row"><label>Image:</label><div><div id="st-img" style="width:260px;height:150px;border:1px solid #1F2937;display:flex;align-items:center;justify-content:center;background:#fff center/cover;${c.image ? `background-image:url('${c.image}')` : ''}"><button class="cv-btn" id="st-choose">Choose Image</button></div>${c.image ? '<a class="open" id="st-rmimg" style="font-size:13px;">Remove image</a>' : ''}</div></div>
-    <div class="set-row"><label for="st-name">Name:</label><div><input class="cv-input" id="st-name" value="${esc(d.course ? d.course.name : 'Self-Development School')}" ${o.canName ? '' : 'disabled'}>${o.canName ? '' : '<div class="cv-hint">Only a director can rename a course.</div>'}</div></div>
+    <div class="set-row"><label for="st-name">Name:</label><div><input class="cv-input" id="st-name" value="${esc(d.course ? d.course.name : builtinName)}" ${o.canName ? '' : 'disabled'}>${o.canName ? '' : '<div class="cv-hint">Only a director can rename a course.</div>'}</div></div>
     <div class="set-row"><label for="st-code">Course Code:</label><div><input class="cv-input" id="st-code" value="${esc(c.code || '')}" placeholder="e.g. ASC-101"></div></div>
     <div class="set-row"><label>Blueprint Course:</label><div style="padding-top:8px;">No</div></div>
     <div class="set-row"><label>Course Template:</label><div style="padding-top:8px;"><label style="color:#9CA3AF;"><input type="checkbox" disabled> Enable course as a Course Template</label></div></div>
@@ -5344,7 +5361,8 @@ function tabDetails(body, d, o){
     const desc = body.querySelector('#st-desc').value.trim();
     try{
       if(d.course && o.canName){ const name = body.querySelector('#st-name').value.trim(); if(!name){ showToast('Course needs a name'); return; } await pgFetch(`/courses?id=eq.${d.course.id}`, { method:'PATCH', headers:{'Prefer':'return=minimal'}, body: JSON.stringify({ name, description: desc || null }) }); activeCourseName = name; d.course.name = name; }
-      else patch.description = desc;
+      else { patch.description = desc;
+        if(o.canName){ const name = body.querySelector('#st-name').value.trim(); if(!name){ showToast('Course needs a name'); return; } patch.display_name = name; builtinName = name; activeCourseName = name; } }
       d.cfg = await saveCourseSettings(patch); courseConfig = d.cfg; showToast('Course details updated');
     }catch(err){ showToast(err.message || 'Could not save (run SQL step 12)'); }
   });
